@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Live Translate</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-pip" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Live Translate</span>
+      <span class="brand-model" id="model"></span>
+    </div>
+    <div class="topbar-right">
+      <span class="stat" id="elapsed" title="Durata della sessione">0:00</span>
+      <span class="stat" id="cost" title="Costo stimato">$0.00</span>
+      <button class="btn btn-primary" id="start" type="button">Avvia</button>
+    </div>
+  </header>
+
+  <p class="banner" id="banner" role="alert" hidden></p>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="card" id="card-others" data-channel="others">
+        <header class="card-head">
+          <div>
+            <h2><span class="swatch" aria-hidden="true"></span>Riunione</h2>
+            <p class="card-sub">Le voci degli altri partecipanti</p>
+          </div>
+          <label class="switch" title="Includi questa sorgente">
+            <input type="checkbox" data-field="enabled" aria-label="Traduci la riunione">
+            <span aria-hidden="true"></span>
+          </label>
+        </header>
+        <label class="field"><span>Sorgente</span><select data-field="source"><option value="display">Scheda o schermo condiviso</option></select></label>
+        <label class="field"><span>Traduci in</span><select data-field="target"></select></label>
+        <footer class="card-foot">
+          <span class="status" data-role="status" data-state="stopped">Spento</span>
+          <span class="meter" aria-hidden="true"><span data-role="level"></span></span>
+        </footer>
+        <label class="check"><input type="checkbox" data-field="listen"> Ascolta la traduzione</label>
+      </section>
+
+      <section class="card" id="card-me" data-channel="me">
+        <header class="card-head">
+          <div>
+            <h2><span class="swatch" aria-hidden="true"></span>Tu</h2>
+            <p class="card-sub">La tua voce dal microfono</p>
+          </div>
+          <label class="switch" title="Includi questa sorgente">
+            <input type="checkbox" data-field="enabled" aria-label="Traduci il microfono">
+            <span aria-hidden="true"></span>
+          </label>
+        </header>
+        <label class="field"><span>Microfono</span><select data-field="source"><option value="default">Microfono predefinito</option></select></label>
+        <label class="field"><span>Traduci in</span><select data-field="target"></select></label>
+        <footer class="card-foot">
+          <span class="status" data-role="status" data-state="stopped">Spento</span>
+          <span class="meter" aria-hidden="true"><span data-role="level"></span></span>
+        </footer>
+        <label class="check"><input type="checkbox" data-field="listen"> Ascolta la traduzione</label>
+      </section>
+
+      <details class="card settings">
+        <summary>Impostazioni</summary>
+        <label class="field">
+          <span>Contesto e glossario</span>
+          <textarea id="context" rows="4" placeholder="Riunione di prodotto con il team di Berlino. Nomi: Giulia, Jens. Lascia in inglese: churn, roadmap."></textarea>
+          <small>Aiuta con nomi e termini tecnici. Si applica subito, senza interrompere la traduzione.</small>
+        </label>
+        <label class="field">
+          <span>Voce dell’audio tradotto</span>
+          <select id="voice">
+            <option value="Kore">Kore</option>
+            <option value="Aoede">Aoede</option>
+            <option value="Leda">Leda</option>
+            <option value="Puck">Puck</option>
+            <option value="Charon">Charon</option>
+            <option value="Fenrir">Fenrir</option>
+            <option value="">Replica la voce di chi parla</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="echo"> Ripeti anche chi parla già nella lingua di arrivo</label>
+        <label class="check"><input type="checkbox" id="show-original"> Mostra il testo originale</label>
+        <label class="field field-row">
+          <span>Dimensione testo</span>
+          <input type="range" id="font-size" min="14" max="30" step="1">
+        </label>
+      </details>
+
+      <p class="hint">
+        Per Zoom o Teams desktop condividi lo <em>schermo intero</em> con l’audio di sistema.
+        Usa le cuffie, altrimenti il microfono riprende anche la riunione.
+      </p>
+    </aside>
+
+    <section class="pane">
+      <header class="pane-head">
+        <h1>Trascrizione</h1>
+        <div class="toolbar">
+          <button class="btn btn-ghost" id="pip" type="button"><svg class="icon"><use href="#i-pip"/></svg>Sottotitoli</button>
+          <button class="btn btn-icon" id="copy" type="button" title="Copia" aria-label="Copia la trascrizione"><svg class="icon"><use href="#i-copy"/></svg></button>
+          <button class="btn btn-icon" id="export" type="button" title="Scarica .md" aria-label="Scarica la trascrizione"><svg class="icon"><use href="#i-download"/></svg></button>
+          <button class="btn btn-icon" id="clear" type="button" title="Svuota" aria-label="Svuota la trascrizione"><svg class="icon"><use href="#i-trash"/></svg></button>
+        </div>
+      </header>
+      <div class="feed" id="feed" role="log" aria-label="Trascrizione tradotta">
+        <ol class="empty" id="empty">
+          <li>Scegli la lingua di arrivo per la riunione e per la tua voce.</li>
+          <li>Premi <strong>Avvia</strong> e condividi la scheda della riunione con l’audio attivo.</li>
+          <li>Le frasi tradotte compaiono qui, con l’originale sotto.</li>
+        </ol>
+      </div>
+      <button class="jump" id="jump" type="button" hidden>Torna al live</button>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <template id="tpl-segment">
+    <article class="seg">
+      <header class="seg-head"><span class="seg-who"></span><time class="seg-time"></time><span class="seg-langs"></span></header>
+      <p class="seg-text"></p>
+      <p class="seg-original"></p>
+    </article>
+  </template>
+</body>
+</html>

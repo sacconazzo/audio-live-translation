@@ -1,0 +1,58 @@
+# AGENTS.md
+
+Web app (Chrome desktop, served by `npm start` at http://localhost:5173) that live-translates meeting audio with Gemini 4 Live Translate (`gemini-4-live-translate`, Gemini Live API). Two channels, each its own Live session: `others` ("Riunione": shared tab/window/screen audio or an input device such as BlackHole) and `me` ("Tu": microphone), each with its own target language. Shows translation with original below, optional translated-audio playback, Document PiP captions, Markdown export, transcript in localStorage, cost estimate. User-facing README is in Italian.
+
+## Architecture
+
+| File | Responsibility |
+|---|---|
+| `server.js` | Static server for `public/`, `/api/config`, `/api/token` (POST, same-origin, 30/min) that mints single-use ephemeral tokens from `GEMINI_API_KEY`. Host check, optional Basic Auth (`APP_PASSWORD`), CSP and security headers. `MOCK_GEMINI=1` returns a mock WebSocket URL and attaches the mock. |
+| `mock/gemini-mock.js` | Fake Gemini Live endpoint (`/mock-live`, uses `ws`, a devDependency). Validates setup and audio like the real service, answers with scripted transcripts. `MOCK_GOAWAY_MS` sends `goAway`. |
+| `public/app.js` | UI controller: settings, channels, `buildSetup`, token fetch, DOM rendering, PiP, export, cost. |
+| `public/audio.js` | `AudioSource` (getDisplayMedia / getUserMedia, AudioContext at 16 kHz, worklet), `PcmPlayer` (24 kHz playback), `listInputDevices`. |
+| `public/pcm-worklet.js` | AudioWorklet: mono downmix, resample, 100 ms chunks of 16-bit LE PCM plus RMS. |
+| `public/live-session.js` | `LiveSession`: one logical stream over raw WebSocket; setup, audio send, rotation, reconnect with backoff, fatal close codes. |
+| `public/transcript.js` | `Transcript`: turns transcription chunks into segments. No DOM. |
+| `public/languages.js` | Target language codes and Italian names. |
+| `public/index.html`, `style.css` | Markup (Italian) and styles. |
+| `docs/gemini-live-protocol.md` | Verified protocol facts. |
+
+Data flow: capture (`AudioSource`) -> `pcm-worklet` chunks -> `LiveSession.pushAudio` -> WebSocket -> Gemini -> `LiveSession` events (`transcript`, `audio`, `turn`, `closed`) -> `Transcript.add/end` -> `onChange` -> DOM (`renderSegment`, `renderPip`) and localStorage. `audio` events go to `PcmPlayer` if "listen" is on.
+
+## Invariants and decisions
+
+- No runtime dependencies, no build step, no framework. `ws` is a devDependency used by the mock and tests only. Do not add a bundler or runtime package.
+- The API key never reaches the browser. The server mints tokens with `uses: 1` and deliberately sends no constraints: with constraints and no `lock_additional_fields` the whole setup is locked and the client's `translationConfig`/`systemInstruction` would be ignored.
+- Rotation instead of session resumption: connections last ~10 min and audio sessions ~15 min. Resumption and context compression are not verified for the translate model, and translation needs no long context. `LiveSession` opens a new connection before expiry (every 9 min, or on `goAway`/setup change), switches audio at the next pause, and drains the old one so its last sentence still arrives. Unexpected closes reconnect with backoff and buffer up to ~15 s of audio.
+- Two sessions, not one: each channel has its own target language and its own audio source, and the model translates one stream into one language.
+- Transcript logic stays DOM-free and tested (`test/`). Rendering lives in `app.js`.
+- In `app.js`, `live` is derived from channel state in `syncLive()`; never set it directly. A start in progress is cancelled by bumping the channel `epoch` (`stopChannel`), checked after every await in `startChannel`.
+- The transcript is saved to localStorage throttled (not debounced, it changes continuously) and on `pagehide`.
+- UI copy is Italian; code, comments, identifiers and docs (except README) are English.
+- CSP in `server.js` (`default-src 'self'`, `connect-src 'self' wss://generativelanguage.googleapis.com`, `img-src 'self' data:`) must allow anything new the page loads or connects to. Update it together with the feature.
+- The mock must mirror the real protocol (same message shapes, binary JSON frames, rejecting invalid setup/audio with 1007). Never loosen it to make a change pass.
+- Fatal close codes: 1007 (invalid setup), 1008 (auth/quota); fatal after 3 failures, or immediately for token errors flagged `fatal` by the server.
+
+## Commands
+
+- `npm start`: real Gemini, needs `GEMINI_API_KEY` in `.env`
+- `npm run dev`: same with `node --watch`
+- `npm run mock`: demo mode with fake Gemini (needs `npm install` for `ws`); `MOCK_GOAWAY_MS=5000 npm run mock` triggers rotation
+- `npm test`: `node --test test/*.test.js` (transcript, live-session over WebSocket against the mock, server; ~4 s)
+- `npm run test:e2e`: `playwright-core` against mock mode (`test/e2e.mjs`). Uses `CHROME_PATH` if set, else installed Google Chrome, else Playwright's bundled Chromium. `SCREENSHOT=out.png` saves a frame of the running app: look at it after UI changes.
+
+## Verifying a change
+
+Use the `verify-app` skill. In short: `npm test`, `npm run test:e2e`, then a manual pass in Chrome with `npm run mock`. Anything touching real-API behavior needs a run with a real `GEMINI_API_KEY` too; the mock cannot prove it.
+
+## API facts
+
+`docs/gemini-live-protocol.md` is the source of truth for endpoints, message shapes, limits and close codes. Changing any of it means updating docs, `mock/gemini-mock.js`, the client (`live-session.js`, `buildSetup` in `app.js`), `server.js` and tests together. Use the `gemini-protocol-update` skill.
+
+## Pitfalls
+
+- `getDisplayMedia` audio and Document Picture-in-Picture are Chrome-only; feature-detect and degrade with a message.
+- `getUserMedia`/`getDisplayMedia` need a secure context: `http://localhost`, not a LAN IP.
+- Background tabs throttle timers and `requestAnimationFrame`. Do not rely on short timers or rAF for anything stream-critical; audio is driven by the AudioWorklet message flow, and rotation uses generous timeouts.
+- Late text from a rotated or stopped connection must still reach the transcript (events carry `connId`).
+- `getDisplayMedia` must be called from a user gesture; `startAll` starts the tab picker first.
