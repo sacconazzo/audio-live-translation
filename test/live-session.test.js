@@ -200,14 +200,14 @@ describe('LiveSession against the mock Gemini', () => {
     const h = harness({
       getUrl: async () => {
         calls++;
-        throw Object.assign(new Error('GEMINI_API_KEY mancante'), { fatal: true, immediate: true });
+        throw Object.assign(new Error('GEMINI_API_KEY is missing'), { fatal: true, immediate: true });
       },
     });
     h.session.start();
     await h.waitFor(() => h.session.state === 'error', 'error');
     assert.equal(calls, 1);
     assert.deepEqual(h.states(), ['connecting', 'stopped', 'error']);
-    assert.equal(h.events.at(-1).message, 'GEMINI_API_KEY mancante');
+    assert.equal(h.events.at(-1).message, 'GEMINI_API_KEY is missing');
   });
 
   it('retries a non-fatal getUrl failure instead of failing', async () => {

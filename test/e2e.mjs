@@ -2,49 +2,25 @@
 // Chrome's fake media devices feed both channels; the mock sends goAway early
 // so a connection rotation happens during the run.
 //
-// Browser: CHROME_PATH, else the installed Google Chrome, else Playwright's own.
-// SCREENSHOT=path saves a screenshot of the running app.
+// SCREENSHOT=path saves a frame of the running app after the rotation, unstaged.
+// Browser: CHROME_PATH, else the installed Google Chrome, else Playwright's own (see browser.mjs).
 
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
+import { launchBrowser, openApp, startServer, VIEWPORT } from './browser.mjs';
 
-const PORT = 5199;
-const BASE = `http://localhost:${PORT}`;
-
-const server = spawn(process.execPath, ['server.js'], {
-  cwd: new URL('..', import.meta.url),
-  env: { ...process.env, PORT: String(PORT), MOCK_GEMINI: '1', MOCK_GOAWAY_MS: '4000', GEMINI_API_KEY: '' },
-  stdio: ['ignore', 'pipe', 'inherit'],
-});
-await Promise.race([
-  once(server.stdout, 'data'),
-  once(server, 'exit').then(() => {
-    throw new Error(`server did not start (is port ${PORT} busy?)`);
-  }),
-]);
-
-const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'];
+const server = await startServer({ goAwayMs: 4000 });
 const problems = [];
 const step = (name) => console.log(`· ${name}`);
 let browser;
 
 try {
-  browser = await chromium
-    .launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, args } : { channel: 'chrome', args })
-    .catch(() => chromium.launch({ args }));
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  browser = await launchBrowser();
+  const context = await browser.newContext({ viewport: VIEWPORT });
   const page = await context.newPage();
   page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 
-  // Headless Chrome has no tab audio to share: both channels use the fake microphone.
-  await page.goto(BASE);
-  await page.evaluate(() =>
-    localStorage.setItem('live-translate:settings', JSON.stringify({ others: { source: 'default' }, me: { source: 'default' } })),
-  );
-  await page.reload();
+  await openApp(page);
   await page.locator('#banner[data-tone="info"]').waitFor();
   step('demo banner shown');
 
@@ -58,7 +34,9 @@ try {
     await page.locator(`.seg[data-speaker="${speaker}"] .seg-text:not(:empty)`).first().waitFor({ timeout: 15_000 });
   }
   const first = await page.locator('.seg[data-speaker="others"] .seg-text').first().textContent();
-  assert.match(first, /Buongiorno|trimestre|fatturato|onboarding|domande/);
+  assert.match(first, /^(Yes|Can|That)\b/);
+  const mine = await page.locator('.seg[data-speaker="me"] .seg-text').first().textContent();
+  assert.match(mine, /^(Buongiorno|Prima|Il|Dobbiamo|Qualcuno)\b/);
   step('translated segments rendered for both speakers');
 
   // goAway arrives after 4 s: the session must rotate without errors and keep translating.
@@ -76,7 +54,7 @@ try {
   await page.selectOption('#card-me [data-field="source"]', { index: 0 });
   await page.locator('#card-me [data-field="source"]').dispatchEvent('change');
   await page.locator('#card-me [data-role="status"][data-state="live"]').waitFor({ timeout: 10_000 });
-  assert.equal(await page.textContent('#start'), 'Ferma');
+  assert.equal(await page.textContent('#start'), 'Stop');
   await page.click('#card-others [data-field="enabled"]');
   await page.locator('#card-others [data-role="status"][data-state="live"]').waitFor({ timeout: 10_000 });
   step('source change and channel toggles while live');
@@ -85,11 +63,11 @@ try {
   for (const key of ['others', 'me']) {
     await page.locator(`#card-${key} [data-role="status"][data-state="stopped"]`).waitFor();
   }
-  assert.equal(await page.textContent('#start'), 'Avvia');
+  assert.equal(await page.textContent('#start'), 'Start');
   step('stop');
 
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export')]);
-  assert.match(download.suggestedFilename(), /^trascrizione-.*\.md$/);
+  assert.match(download.suggestedFilename(), /^transcript-.*\.md$/);
   step('markdown export');
 
   await page.reload();

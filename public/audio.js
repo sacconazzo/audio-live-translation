@@ -4,7 +4,7 @@ const CAPTURE_RATE = 16000;
 const CHUNK_MS = 100;
 const WORKLET_URL = new URL('./pcm-worklet.js', import.meta.url);
 
-const SURFACES = { browser: 'scheda', window: 'finestra', monitor: 'schermo intero' };
+const SURFACES = { browser: 'tab', window: 'window', monitor: 'entire screen' };
 
 export class AudioSource extends EventTarget {
   /** @param {MediaStream} stream @param {string} description */
@@ -18,7 +18,7 @@ export class AudioSource extends EventTarget {
   /** Tab, window or screen shared via the browser picker, with its audio. */
   static async fromDisplay() {
     if (!navigator.mediaDevices?.getDisplayMedia) {
-      throw new Error('Questo browser non può catturare l’audio di schede o schermo. Usa Chrome desktop.');
+      throw new Error('This browser cannot capture audio from tabs or screens. Use desktop Chrome.');
     }
     const stream = await navigator.mediaDevices.getDisplayMedia({
       // Chrome requires video to offer audio; keep it as cheap as possible.
@@ -32,11 +32,11 @@ export class AudioSource extends EventTarget {
     if (!stream.getAudioTracks().length) {
       stream.getTracks().forEach((t) => t.stop());
       throw new Error(
-        'Nessun audio condiviso. Riprova e attiva “Condividi anche l’audio della scheda” (o “audio di sistema” per lo schermo intero).',
+        'No audio was shared. Try again and turn on “Also share tab audio” (or “Also share system audio” for the entire screen).',
       );
     }
     const surface = stream.getVideoTracks()[0]?.getSettings().displaySurface;
-    return new AudioSource(stream, SURFACES[surface] ?? 'condivisione');
+    return new AudioSource(stream, SURFACES[surface] ?? 'shared source');
   }
 
   /**
@@ -54,7 +54,7 @@ export class AudioSource extends EventTarget {
         autoGainControl: voice,
       },
     });
-    const label = stream.getAudioTracks()[0]?.label.replace(/^(Default|Predefinito) - /, '') || 'microfono';
+    const label = stream.getAudioTracks()[0]?.label.replace(/^Default - /, '') || 'microphone';
     return new AudioSource(stream, label);
   }
 

@@ -1,95 +1,124 @@
 # Live Translate
 
-Traduce in tempo reale l'audio delle riunioni con Gemini 4 Live Translate (`gemini-4-live-translate`, Gemini Live API). Due canali, ognuno con la propria sessione Live e la propria lingua di arrivo (la lingua di partenza è rilevata automaticamente):
+Live translation of meeting audio in the browser, for people who sit in meetings in a language they do not fully follow.
 
-- **Riunione**: le voci degli altri partecipanti (audio di una scheda, finestra o schermo condiviso, oppure un ingresso audio come BlackHole).
-- **Tu**: il microfono.
+Built for Google's new [`gemini-4-live-translate`](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-live-gemini-4-live-translate/) model on the Gemini Live API.
 
-Mostra il testo tradotto con l'originale sotto, riproduce opzionalmente l'audio tradotto, può mostrare sottotitoli flottanti (Document Picture-in-Picture), esporta o copia la trascrizione in Markdown e stima il costo. Nessuna dipendenza a runtime, nessuna build.
+![Live Translate](docs/screenshot.png)
 
-## Requisiti
+## What it does
 
+Two channels, each with its own Gemini Live session and its own target language (the source language is detected automatically):
+
+- **Meeting**: the other participants. Audio of a shared tab, window or screen, or an audio input such as BlackHole.
+- **You**: your microphone.
+
+Features:
+
+- Live translation with the original text below it.
+- Optional playback of the translated audio.
+- Floating captions (Document Picture-in-Picture) that stay on top of other apps.
+- Glossary and context for names and terms.
+- Markdown export (`transcript-<date>.md`) and copy to clipboard.
+- A live cost estimate.
+- The transcript is kept in the browser between sessions.
+- Long meetings: Gemini connections last about 10 minutes, so the app opens a new one before that and switches at the next pause in speech.
+
+## Requirements
+
+- Desktop Chrome
 - Node.js >= 20.12
-- Chrome desktop (testato su macOS)
-- Chiave Gemini API: https://aistudio.google.com/apikey
+- Yarn, via Corepack
+- A Gemini API key (https://aistudio.google.com/apikey). A paid tier is recommended for meetings: on the free tier Google may use the content to improve its products.
 
-## Avvio
+## Quick start
 
 ```sh
-cp .env.example .env     # inserisci GEMINI_API_KEY
-yarn start
+corepack enable
+yarn install
+cp .env.example .env   # set GEMINI_API_KEY
+yarn start             # open http://localhost:5173 in Chrome
 ```
 
-Apri http://localhost:5173. `yarn install` serve solo per i test e per la modalità demo (installa `ws`).
+Open it on `http://localhost` (or over HTTPS). Chrome only allows audio capture in a secure context, so a LAN IP address will not work.
 
-Variabili opzionali in `.env`: `PORT`, `HOST` (con `0.0.0.0` imposta anche `APP_PASSWORD`, che attiva Basic Auth), `GEMINI_MODEL`, `TOKEN_TTL_MIN`. Vedi `.env.example`.
+## Capturing meeting audio
 
-## Uso
-
-1. Scegli la lingua di arrivo di ciascuna card (Riunione, Tu); l'interruttore in alto a destra della card esclude il canale.
-2. Scegli la sorgente: per Riunione "Scheda o schermo condiviso" oppure un ingresso audio; per Tu il microfono.
-3. Premi **Avvia**. Per Riunione compare il selettore di Chrome: vedi sotto.
-4. "Ascolta la traduzione" riproduce l'audio tradotto del canale.
-5. **Sottotitoli** apre una finestra flottante con le ultime tre frasi, sopra le altre app.
-6. Copia, scarica `.md` o svuota la trascrizione dalla barra in alto a destra del pannello. La trascrizione resta nel browser (localStorage) fra una sessione e l'altra.
-7. In Impostazioni: contesto e glossario (nomi, termini da non tradurre), voce dell'audio tradotto (o replica della voce di chi parla), ripetizione di chi parla già nella lingua di arrivo, testo originale, dimensione del testo. Le modifiche riavviano le connessioni senza interrompere l'audio.
-
-## Catturare la riunione
-
-| App | Cosa fare |
+| Meeting | What to do |
 |---|---|
-| Google Meet, Teams web, Zoom web (in Chrome) | Scegli la scheda della riunione e attiva "Condividi anche l'audio della scheda". |
-| App desktop (Zoom, Teams, Slack) | Condividi "Intero schermo" e attiva l'audio di sistema (offerto dalle versioni recenti di Chrome su macOS 14.2+). |
-| Audio di sistema non offerto | Installa BlackHole 2ch, crea un dispositivo a uscite multiple in Configurazione Audio MIDI, e seleziona BlackHole come sorgente di "Riunione". |
+| Browser meetings (Meet, Teams web, Zoom web) | Share that tab and enable "Share tab audio". |
+| Desktop apps (Zoom, Teams) | Share the entire screen with system audio (Chrome on macOS 14.2+), or route the app's audio through a virtual device such as BlackHole and pick it under "Audio input (e.g. BlackHole)". |
 
-- Usa le cuffie: altrimenti il canale "Tu" capta anche l'audio della riunione.
-- Condividendo l'intero schermo si cattura tutto l'audio di sistema, compreso l'audio tradotto riprodotto dall'app se "Ascolta la traduzione" è attivo.
-- Microfono e condivisione richiedono un contesto sicuro: usa `http://localhost`, non un IP di rete (a meno di HTTPS).
+Use headphones, otherwise the You channel also picks up the meeting audio. Sharing the entire screen captures all system audio, including the translated audio the app plays if listening is on.
 
-## Costi
-
-Tariffa paid tier, audio a 25 token/s: input $3,50 / 1M token (circa $0,0053/min), output $21 / 1M token (circa $0,0315/min, solo se viene generato audio tradotto). Due canali attivi raddoppiano il costo dell'input. Il tier gratuito esiste, con limiti di frequenza. La cifra in alto è una stima calcolata dal browser sull'audio inviato e ricevuto.
-
-## Privacy
-
-- L'audio dei canali attivi viene inviato a Google (Gemini Live API).
-- `GEMINI_API_KEY` resta sul server; il browser riceve solo token effimeri monouso.
-- La trascrizione è salvata solo in localStorage del browser.
-- Il server ascolta su 127.0.0.1 per default e rifiuta host diversi da loopback in quel caso.
-
-## Modalità demo
+## Demo mode
 
 ```sh
-yarn install
 yarn mock
 ```
 
-Usa un finto Gemini (`mock/gemini-mock.js`) con frasi scriptate: nessuna chiave, nessuna chiamata a Google. `MOCK_GOAWAY_MS=5000 yarn mock` simula il preavviso di chiusura della connessione per provare la rotazione.
+Runs a simulated Gemini with scripted sentences. No key is needed and nothing is sent to Google.
 
-## Test
+## Cost
+
+Google's paid-tier prices at the time of writing: $0.00525 per minute of audio sent and $0.0315 per minute of translated audio received. Check the current pricing before relying on these numbers.
+
+- Input is billed for the whole time a channel is on.
+- Output is billed only when someone speaks a language other than the target.
+
+A one-hour meeting with both channels costs about $2-2.5 (Meeting only: about $1.5-2), and at most about $4.4 with non-stop speech. The app shows a running estimate.
+
+## Privacy and security
+
+- The API key stays on the local server. The browser only receives single-use ephemeral tokens.
+- Audio streams directly from the browser to Google. Nothing is recorded; only the transcript text is kept, in the browser's localStorage.
+- By default the server listens on 127.0.0.1. Binding to a non-loopback `HOST` requires `APP_PASSWORD` (Basic Auth), or the server refuses to start (demo mode excepted: it uses no key).
+
+## Configuration
+
+Set in `.env` (see `.env.example`).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GEMINI_API_KEY` | none | Gemini API key. Required except in demo mode. |
+| `PORT` | `5173` | Port to listen on. |
+| `HOST` | `127.0.0.1` | Address to bind. Anything other than loopback requires `APP_PASSWORD`. |
+| `GEMINI_MODEL` | `gemini-4-live-translate` | Model name. |
+| `APP_PASSWORD` | none | If set, the page asks for Basic Auth (any username). |
+| `TOKEN_TTL_MIN` | `30` | Lifetime of each ephemeral token, in minutes. |
+
+## How it works
+
+Capture (`getDisplayMedia` or `getUserMedia`) -> AudioWorklet producing 16 kHz PCM chunks -> `LiveSession` over a WebSocket to Gemini -> transcript -> DOM and localStorage. There are no runtime dependencies and no build step.
+
+| File | Responsibility |
+|---|---|
+| `server.js` | Static server, `/api/config`, `/api/token` (mints ephemeral tokens), security headers, optional Basic Auth. |
+| `mock/gemini-mock.js` | Fake Gemini Live endpoint for demo mode and tests. |
+| `public/app.js` | UI controller: settings, channels, DOM rendering, captions, export, cost. |
+| `public/audio.js`, `public/pcm-worklet.js` | Audio capture, resampling to 16 kHz PCM, translated audio playback. |
+| `public/live-session.js` | One logical stream over WebSocket: setup, rotation, reconnect with backoff. |
+| `public/transcript.js` | Turns transcription chunks into segments. No DOM. |
+| `docs/gemini-live-protocol.md` | Protocol facts the code relies on. |
+
+## Development
 
 ```sh
-yarn test           # node:test: trascrizione, sessione Live via WebSocket contro il mock, server
-yarn test:e2e       # Chrome headless in modalità demo (test/e2e.mjs); CHROME_PATH per un browser specifico
+yarn test                      # unit and integration tests against the mock
+yarn test:e2e                  # Chrome via playwright-core, demo mode; CHROME_PATH is optional
+MOCK_GOAWAY_MS=5000 yarn mock  # the mock sends goAway, which exercises connection rotation
+yarn screenshot                # regenerates docs/screenshot.png
 ```
 
-## Problemi comuni
+`AGENTS.md` and `.claude/skills` describe the architecture and the maintenance workflow for coding agents.
 
-| Sintomo | Causa e rimedio |
-|---|---|
-| "Nessun audio condiviso" | Nel selettore di Chrome manca l'opzione audio. Riprova e attiva l'audio della scheda (o di sistema). Altrimenti usa BlackHole. |
-| "Permesso negato o condivisione annullata" | Hai annullato il selettore o negato il microfono. Consenti il microfono per localhost nelle impostazioni del sito. |
-| Banner "Apri l'app da http://localhost" | Contesto non sicuro (IP di rete o HTTP remoto). Usa `http://localhost:5173`. |
-| "Manca GEMINI_API_KEY" | Chiave assente in `.env`; riavvia `yarn start`. |
-| "configurazione rifiutata (1007)" | Gemini ha rifiutato la configurazione (modello o parametri). Controlla `GEMINI_MODEL` e le Impostazioni. |
-| "accesso negato o quota esaurita (1008)" | Chiave non valida o quota esaurita. Dopo 3 tentativi il canale si ferma con errore. |
-| "Riconnessione" ripetuta | Rete instabile o limite di frequenza: l'app riprova con attesa crescente e conserva fino a circa 15 s di audio. |
-| Sottotitoli non disponibili | Richiedono Chrome desktop (Document Picture-in-Picture). |
+## Limitations
 
-## Limiti
+- Desktop Chrome only: audio capture from a tab and Document Picture-in-Picture are Chrome features.
+- The automated tests run against a mock of the Live API whose message shapes follow Google's documentation.
+- Translation runs in the app's tab: closing or reloading it stops the session (the transcript is kept).
+- Not affiliated with Google.
 
-- Solo Chrome desktop: servono `getDisplayMedia` con audio e Document Picture-in-Picture.
-- Una connessione Live dura circa 10 minuti: l'app ne apre una nuova prima della scadenza e passa a quella nuova alla prima pausa del parlato.
-- Limiti di token al minuto per tier: gratuito 20k, tier 1 100k, tier 2 1M, tier 3 5M.
-- Tieni aperta la scheda dell'app durante la riunione: in background il browser rallenta i timer.
-- Dettagli del protocollo: `docs/gemini-live-protocol.md`.
+## License
+
+MIT, see [LICENSE](LICENSE).
