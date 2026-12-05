@@ -7,10 +7,15 @@ import http from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-try {
-  process.loadEnvFile();
-} catch {
-  /* .env is optional */
+// ENV_FILE points at another env file, such as a secret mounted as a file; it must exist. .env is optional.
+if (process.env.ENV_FILE) {
+  process.loadEnvFile(process.env.ENV_FILE);
+} else {
+  try {
+    process.loadEnvFile();
+  } catch {
+    /* .env is optional */
+  }
 }
 
 const env = process.env;

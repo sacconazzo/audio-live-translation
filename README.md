@@ -87,6 +87,7 @@ Set in `.env` (see `.env.example`).
 | `APP_PASSWORD` | none | If set, the page asks for Basic Auth (any username). |
 | `EDGE_SECRET` | none | Shared secret an edge proxy sends in `x-edge-secret`. If set, requests without it get 403. See [Deploying](#deploying). |
 | `TOKEN_TTL_MIN` | `30` | Lifetime of each ephemeral token, in minutes. |
+| `ENV_FILE` | `.env` | Env file to load instead of `.env`, such as a secret mounted as a file. Must exist when set. |
 
 ## Deploying
 
@@ -97,7 +98,7 @@ Anyone who can open the page can spend your API key, so protect it in one of two
 - `APP_PASSWORD`: Basic Auth in the app itself.
 - `EDGE_SECRET`: for an edge that already enforces access, such as a Cloudflare Worker behind Cloudflare Access. The edge forwards every request with `x-edge-secret: <EDGE_SECRET>` and `x-original-host: <public host>`. Requests without the secret get 403, so the platform URL (such as `*.run.app`) cannot be used to bypass the edge.
 
-On Cloud Run, with both values in Secret Manager:
+On Cloud Run, with both values in Secret Manager (or both in one secret in `.env` format, mounted as a file and named by `ENV_FILE`):
 
 ```sh
 gcloud run deploy live-translate --source . --region <region> --allow-unauthenticated \

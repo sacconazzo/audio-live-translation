@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import http from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
 // server.js reads its environment at import time: set it first.
@@ -20,6 +23,16 @@ process.env.MOCK_GEMINI = '1';
 process.env.HOST = '0.0.0.0';
 process.env.EDGE_SECRET = EDGE_SECRET;
 const edgeMod = await import('../server.js?edge');
+
+// Configuration from ENV_FILE, as when a secret is mounted as a file.
+const envFile = join(tmpdir(), `live-translate-test-${process.pid}.env`);
+writeFileSync(envFile, 'GEMINI_API_KEY=from-env-file\n');
+process.env.MOCK_GEMINI = '';
+delete process.env.EDGE_SECRET;
+process.env.ENV_FILE = envFile;
+const envFileMod = await import('../server.js?envfile');
+delete process.env.ENV_FILE;
+delete process.env.GEMINI_API_KEY;
 
 /** Raw request so paths and headers reach the server untouched (no client-side normalisation). */
 function request(server, { method = 'GET', path = '/', headers = {} } = {}) {
@@ -225,5 +238,19 @@ describe('server (behind an edge proxy)', () => {
     assert.match(res.json.url, /^ws:\/\/translate\.example\/mock-live/);
     const foreign = await request(server, { method: 'POST', path: '/api/token', headers: { ...headers, Origin: 'https://evil.example' } });
     assert.equal(foreign.status, 403);
+  });
+});
+
+describe('server (ENV_FILE)', () => {
+  let server;
+  before(async () => {
+    server = await listen(envFileMod.createServer());
+  });
+  after(() => close(server));
+
+  it('loads the configuration from the file ENV_FILE names', async () => {
+    const res = await request(server, { path: '/api/config' });
+    assert.equal(res.json.mock, false);
+    assert.equal(res.json.hasKey, true);
   });
 });
