@@ -176,9 +176,9 @@ describe('Transcript', () => {
     tr.add('others', 1, 'input', 'Hello there', { lang: 'en' });
     tr.add('others', 1, 'output', 'Ciao a te', { lang: 'it' });
     tr.add('me', 2, 'input', 'Solo originale');
-    const md = tr.toMarkdown({ others: 'Altri' }, new Date(2026, 0, 2, 10, 30));
-    assert.match(md, /^# Trascrizione del /);
-    assert.match(md, /\*\*[^*]*· Altri\*\* \(en → it\)/);
+    const md = tr.toMarkdown({ others: 'Meeting' }, new Date(2026, 0, 2, 10, 30));
+    assert.match(md, /^# Transcript, /);
+    assert.match(md, /\*\*[^*]*· Meeting\*\* \(en → it\)/);
     assert.match(md, /^Ciao a te$/m);
     assert.match(md, /^> Hello there$/m);
     assert.match(md, /· me\*\*/, 'falls back to the speaker key');

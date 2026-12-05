@@ -23,14 +23,14 @@ const DEFAULT_TIMINGS = {
 };
 
 const CLOSE_REASONS = {
-  1006: 'connessione interrotta',
-  1007: 'configurazione rifiutata',
-  1008: 'accesso negato o quota esaurita',
-  1011: 'errore interno di Gemini',
+  1006: 'connection lost',
+  1007: 'setup rejected',
+  1008: 'access denied or quota exceeded',
+  1011: 'Gemini internal error',
 };
 
 export function describeClose(code, reason) {
-  return `${CLOSE_REASONS[code] ?? 'connessione chiusa'} (${code}${reason ? `: ${reason}` : ''})`;
+  return `${CLOSE_REASONS[code] ?? 'connection closed'} (${code}${reason ? `: ${reason}` : ''})`;
 }
 
 export function toBase64(buffer) {
@@ -69,7 +69,7 @@ class Connection extends EventTarget {
         error ? reject(error) : resolve();
       };
       const timer = setTimeout(() => {
-        settle(new Error('Gemini non risponde'));
+        settle(new Error('Gemini is not responding'));
         this.close();
       }, this.timeoutMs);
 
@@ -242,7 +242,7 @@ export class LiveSession extends EventTarget {
 
   reconnect(message) {
     const delay = this.failures <= 1 ? 0 : Math.min(15_000, 500 * 2 ** this.failures);
-    this.setState('reconnecting', delay ? `${message} · nuovo tentativo tra ${Math.ceil(delay / 1000)} s` : message);
+    this.setState('reconnecting', delay ? `${message} · retrying in ${Math.ceil(delay / 1000)} s` : message);
     if (delay) this.setTimer('retry', delay, () => this.connect());
     else this.connect();
   }

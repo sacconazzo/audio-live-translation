@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,9 +24,9 @@
       <span class="brand-model" id="model"></span>
     </div>
     <div class="topbar-right">
-      <span class="stat" id="elapsed" title="Durata della sessione">0:00</span>
-      <span class="stat" id="cost" title="Costo stimato">$0.00</span>
-      <button class="btn btn-primary" id="start" type="button">Avvia</button>
+      <span class="stat" id="elapsed" title="Session duration">0:00</span>
+      <span class="stat" id="cost" title="Estimated cost">$0.00</span>
+      <button class="btn btn-primary" id="start" type="button">Start</button>
     </div>
   </header>
 
@@ -37,52 +37,52 @@
       <section class="card" id="card-others" data-channel="others">
         <header class="card-head">
           <div>
-            <h2><span class="swatch" aria-hidden="true"></span>Riunione</h2>
-            <p class="card-sub">Le voci degli altri partecipanti</p>
+            <h2><span class="swatch" aria-hidden="true"></span>Meeting</h2>
+            <p class="card-sub">The other participants' voices</p>
           </div>
-          <label class="switch" title="Includi questa sorgente">
-            <input type="checkbox" data-field="enabled" aria-label="Traduci la riunione">
+          <label class="switch" title="Include this source">
+            <input type="checkbox" data-field="enabled" aria-label="Translate the meeting">
             <span aria-hidden="true"></span>
           </label>
         </header>
-        <label class="field"><span>Sorgente</span><select data-field="source"><option value="display">Scheda o schermo condiviso</option></select></label>
-        <label class="field"><span>Traduci in</span><select data-field="target"></select></label>
+        <label class="field"><span>Source</span><select data-field="source"><option value="display">Shared tab or screen</option></select></label>
+        <label class="field"><span>Translate to</span><select data-field="target"></select></label>
         <footer class="card-foot">
-          <span class="status" data-role="status" data-state="stopped">Spento</span>
+          <span class="status" data-role="status" data-state="stopped">Off</span>
           <span class="meter" aria-hidden="true"><span data-role="level"></span></span>
         </footer>
-        <label class="check"><input type="checkbox" data-field="listen"> Ascolta la traduzione</label>
+        <label class="check"><input type="checkbox" data-field="listen"> Play the translation</label>
       </section>
 
       <section class="card" id="card-me" data-channel="me">
         <header class="card-head">
           <div>
-            <h2><span class="swatch" aria-hidden="true"></span>Tu</h2>
-            <p class="card-sub">La tua voce dal microfono</p>
+            <h2><span class="swatch" aria-hidden="true"></span>You</h2>
+            <p class="card-sub">Your voice from the microphone</p>
           </div>
-          <label class="switch" title="Includi questa sorgente">
-            <input type="checkbox" data-field="enabled" aria-label="Traduci il microfono">
+          <label class="switch" title="Include this source">
+            <input type="checkbox" data-field="enabled" aria-label="Translate the microphone">
             <span aria-hidden="true"></span>
           </label>
         </header>
-        <label class="field"><span>Microfono</span><select data-field="source"><option value="default">Microfono predefinito</option></select></label>
-        <label class="field"><span>Traduci in</span><select data-field="target"></select></label>
+        <label class="field"><span>Microphone</span><select data-field="source"><option value="default">Default microphone</option></select></label>
+        <label class="field"><span>Translate to</span><select data-field="target"></select></label>
         <footer class="card-foot">
-          <span class="status" data-role="status" data-state="stopped">Spento</span>
+          <span class="status" data-role="status" data-state="stopped">Off</span>
           <span class="meter" aria-hidden="true"><span data-role="level"></span></span>
         </footer>
-        <label class="check"><input type="checkbox" data-field="listen"> Ascolta la traduzione</label>
+        <label class="check"><input type="checkbox" data-field="listen"> Play the translation</label>
       </section>
 
       <details class="card settings">
-        <summary>Impostazioni</summary>
+        <summary>Settings</summary>
         <label class="field">
-          <span>Contesto e glossario</span>
-          <textarea id="context" rows="4" placeholder="Riunione di prodotto con il team di Berlino. Nomi: Giulia, Jens. Lascia in inglese: churn, roadmap."></textarea>
-          <small>Aiuta con nomi e termini tecnici. Si applica subito, senza interrompere la traduzione.</small>
+          <span>Context and glossary</span>
+          <textarea id="context" rows="4" placeholder="Product meeting with the Berlin team. Names: Giulia, Jens. Keep in English: churn, roadmap."></textarea>
+          <small>Helps with names and technical terms. Applies immediately, without interrupting the translation.</small>
         </label>
         <label class="field">
-          <span>Voce dell’audio tradotto</span>
+          <span>Voice of the translated audio</span>
           <select id="voice">
             <option value="Kore">Kore</option>
             <option value="Aoede">Aoede</option>
@@ -90,41 +90,41 @@
             <option value="Puck">Puck</option>
             <option value="Charon">Charon</option>
             <option value="Fenrir">Fenrir</option>
-            <option value="">Replica la voce di chi parla</option>
+            <option value="">Match the speaker's voice</option>
           </select>
         </label>
-        <label class="check"><input type="checkbox" id="echo"> Ripeti anche chi parla già nella lingua di arrivo</label>
-        <label class="check"><input type="checkbox" id="show-original"> Mostra il testo originale</label>
+        <label class="check"><input type="checkbox" id="echo"> Also repeat speech already in the target language</label>
+        <label class="check"><input type="checkbox" id="show-original"> Show the original text</label>
         <label class="field field-row">
-          <span>Dimensione testo</span>
+          <span>Text size</span>
           <input type="range" id="font-size" min="14" max="30" step="1">
         </label>
       </details>
 
       <p class="hint">
-        Per Zoom o Teams desktop condividi lo <em>schermo intero</em> con l’audio di sistema.
-        Usa le cuffie, altrimenti il microfono riprende anche la riunione.
+        For Zoom or Teams desktop, share the <em>entire screen</em> with system audio.
+        Wear headphones, otherwise your microphone also picks up the meeting.
       </p>
     </aside>
 
     <section class="pane">
       <header class="pane-head">
-        <h1>Trascrizione</h1>
+        <h1>Transcript</h1>
         <div class="toolbar">
-          <button class="btn btn-ghost" id="pip" type="button"><svg class="icon"><use href="#i-pip"/></svg>Sottotitoli</button>
-          <button class="btn btn-icon" id="copy" type="button" title="Copia" aria-label="Copia la trascrizione"><svg class="icon"><use href="#i-copy"/></svg></button>
-          <button class="btn btn-icon" id="export" type="button" title="Scarica .md" aria-label="Scarica la trascrizione"><svg class="icon"><use href="#i-download"/></svg></button>
-          <button class="btn btn-icon" id="clear" type="button" title="Svuota" aria-label="Svuota la trascrizione"><svg class="icon"><use href="#i-trash"/></svg></button>
+          <button class="btn btn-ghost" id="pip" type="button"><svg class="icon"><use href="#i-pip"/></svg>Captions</button>
+          <button class="btn btn-icon" id="copy" type="button" title="Copy" aria-label="Copy the transcript"><svg class="icon"><use href="#i-copy"/></svg></button>
+          <button class="btn btn-icon" id="export" type="button" title="Download .md" aria-label="Download the transcript"><svg class="icon"><use href="#i-download"/></svg></button>
+          <button class="btn btn-icon" id="clear" type="button" title="Clear" aria-label="Clear the transcript"><svg class="icon"><use href="#i-trash"/></svg></button>
         </div>
       </header>
-      <div class="feed" id="feed" role="log" aria-label="Trascrizione tradotta">
+      <div class="feed" id="feed" role="log" aria-label="Translated transcript">
         <ol class="empty" id="empty">
-          <li>Scegli la lingua di arrivo per la riunione e per la tua voce.</li>
-          <li>Premi <strong>Avvia</strong> e condividi la scheda della riunione con l’audio attivo.</li>
-          <li>Le frasi tradotte compaiono qui, con l’originale sotto.</li>
+          <li>Choose the target language for the meeting and for your own voice.</li>
+          <li>Press <strong>Start</strong> and share the meeting tab with its audio.</li>
+          <li>Translated sentences appear here, with the original below.</li>
         </ol>
       </div>
-      <button class="jump" id="jump" type="button" hidden>Torna al live</button>
+      <button class="jump" id="jump" type="button" hidden>Back to live</button>
     </section>
   </main>
 

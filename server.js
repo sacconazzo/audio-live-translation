@@ -82,7 +82,7 @@ async function createSessionUrl() {
   if (!response.ok || !body.name) {
     const reason = body.error?.message || `HTTP ${response.status}`;
     // A rejected key or request will not fix itself by retrying.
-    throw new HttpError(502, `Gemini ha rifiutato il token: ${reason}`, [400, 401, 403].includes(response.status));
+    throw new HttpError(502, `Gemini rejected the token request: ${reason}`, [400, 401, 403].includes(response.status));
   }
   return `${LIVE_ENDPOINT}?access_token=${encodeURIComponent(body.name)}`;
 }
@@ -116,16 +116,16 @@ function sendJson(res, status, body) {
 async function serveStatic(req, res, pathname) {
   const relative = decodeURIComponent(pathname).replace(/\/$/, '/index.html');
   const file = normalize(join(PUBLIC_DIR, relative));
-  if (!file.startsWith(PUBLIC_DIR) || !TYPES[extname(file)]) throw new HttpError(404, 'Non trovato');
+  if (!file.startsWith(PUBLIC_DIR) || !TYPES[extname(file)]) throw new HttpError(404, 'Not found');
   const data = await readFile(file).catch(() => {
-    throw new HttpError(404, 'Non trovato');
+    throw new HttpError(404, 'Not found');
   });
   res.writeHead(200, { 'Content-Type': TYPES[extname(file)], 'Cache-Control': 'no-cache', ...SECURITY_HEADERS });
   res.end(req.method === 'HEAD' ? undefined : data);
 }
 
 async function handle(req, res) {
-  if (!isAllowedHost(req)) throw new HttpError(403, 'Host non consentito');
+  if (!isAllowedHost(req)) throw new HttpError(403, 'Host not allowed');
   if (!isAuthorized(req)) {
     res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Live Translate", charset="UTF-8"' });
     return res.end();
@@ -136,14 +136,14 @@ async function handle(req, res) {
     return sendJson(res, 200, { model: MODEL, mock: MOCK, hasKey: MOCK || Boolean(API_KEY) });
   }
   if (pathname === '/api/token') {
-    if (req.method !== 'POST') throw new HttpError(405, 'Usa POST');
-    if (!isSameOrigin(req)) throw new HttpError(403, 'Origine non consentita');
-    if (!takeTokenSlot()) throw new HttpError(429, 'Troppe richieste di token, riprova tra poco');
+    if (req.method !== 'POST') throw new HttpError(405, 'Use POST');
+    if (!isSameOrigin(req)) throw new HttpError(403, 'Origin not allowed');
+    if (!takeTokenSlot()) throw new HttpError(429, 'Too many token requests, try again shortly');
     if (MOCK) return sendJson(res, 200, { url: `ws://${req.headers.host}/mock-live?access_token=mock-${Date.now()}` });
-    if (!API_KEY) throw new HttpError(500, 'GEMINI_API_KEY non configurata nel file .env', true);
+    if (!API_KEY) throw new HttpError(500, 'GEMINI_API_KEY is not set in the .env file', true);
     return sendJson(res, 200, { url: await createSessionUrl() });
   }
-  if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Metodo non consentito');
+  if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
   return serveStatic(req, res, pathname);
 }
 
@@ -160,7 +160,7 @@ export function createServer() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!LOOPBACK.has(HOST) && !APP_PASSWORD && !MOCK) {
-    console.error(`HOST=${HOST} espone il server in rete: imposta APP_PASSWORD, altrimenti chiunque può consumare la tua chiave.`);
+    console.error(`HOST=${HOST} exposes the server on the network: set APP_PASSWORD, otherwise anyone can use your API key.`);
     process.exit(1);
   }
   const server = createServer();
@@ -170,7 +170,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
   server.listen(PORT, HOST, () => {
     const host = LOOPBACK.has(HOST) ? 'localhost' : HOST;
-    console.log(`Live Translate su http://${host}:${PORT}${MOCK ? '  (modalità demo, Gemini simulato)' : ''}`);
-    if (!MOCK && !API_KEY) console.warn('Attenzione: GEMINI_API_KEY mancante nel file .env');
+    console.log(`Live Translate on http://${host}:${PORT}${MOCK ? '  (demo mode, Gemini simulated)' : ''}`);
+    if (!MOCK && !API_KEY) console.warn('Warning: GEMINI_API_KEY is missing from the .env file');
   });
 }

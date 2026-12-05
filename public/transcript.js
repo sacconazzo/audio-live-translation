@@ -118,11 +118,11 @@ export class Transcript {
   }
 
   toMarkdown(labels = {}, date = new Date()) {
-    const out = [`# Trascrizione del ${date.toLocaleString('it-IT', { dateStyle: 'long', timeStyle: 'short' })}`, ''];
+    const out = [`# Transcript, ${date.toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}`, ''];
     for (const s of this.toJSON()) {
       const translation = s.translation.trim();
       const original = s.original.trim();
-      const time = new Date(s.startedAt).toLocaleTimeString('it-IT');
+      const time = new Date(s.startedAt).toLocaleTimeString();
       const langs = [s.srcLang, s.dstLang].filter(Boolean).join(' → ');
       out.push(`**${time} · ${labels[s.speaker] ?? s.speaker}**${langs ? ` (${langs})` : ''}`, '');
       out.push(translation || original, '');

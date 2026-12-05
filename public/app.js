@@ -1,5 +1,5 @@
 import { AudioSource, PcmPlayer, listInputDevices } from './audio.js';
-import { FREQUENT, LANGUAGES, languageName } from './languages.js';
+import { FREQUENT, LANGUAGES, languageName, matchLanguage } from './languages.js';
 import { LiveSession } from './live-session.js';
 import { Transcript } from './transcript.js';
 
@@ -8,11 +8,14 @@ const PRICE_PER_MIN = { input: 0.00525, output: 0.0315 };
 const OUTPUT_BYTES_PER_MIN = 24000 * 2 * 60;
 const SETTINGS_KEY = 'live-translate:settings';
 const TRANSCRIPT_KEY = 'live-translate:transcript';
-const LABELS = { others: 'Riunione', me: 'Tu' };
+const LABELS = { others: 'Meeting', me: 'You' };
 
+// The meeting is translated into the browser language. Your own voice goes to English,
+// which is pointless (so off by default) when the browser language is English already.
+const browserLanguage = matchLanguage(navigator.language);
 const DEFAULTS = {
-  others: { enabled: true, source: 'display', target: 'it', listen: false },
-  me: { enabled: true, source: 'default', target: 'en', listen: false },
+  others: { enabled: true, source: 'display', target: browserLanguage, listen: false },
+  me: { enabled: browserLanguage !== 'en', source: 'default', target: 'en', listen: false },
   voice: 'Kore',
   echo: false,
   context: '',
@@ -91,7 +94,7 @@ function paintSegment(el, seg) {
   el.classList.toggle('is-live', !seg.final);
   $('.seg-who', el).textContent = LABELS[seg.speaker] ?? seg.speaker;
   const time = $('.seg-time', el);
-  time.textContent = new Date(seg.startedAt).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  time.textContent = new Date(seg.startedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   time.dateTime = new Date(seg.startedAt).toISOString();
   $('.seg-langs', el).textContent = [seg.srcLang, seg.dstLang].filter(Boolean).join(' → ');
 
@@ -140,7 +143,7 @@ function renderPip() {
   if (!lines.length) {
     const p = doc.createElement('p');
     p.className = 'pip-empty';
-    p.textContent = 'In attesa di parlato…';
+    p.textContent = 'Waiting for speech…';
     lines.push(p);
   }
   $('.pip-feed', doc).replaceChildren(...lines);
@@ -149,11 +152,11 @@ function renderPip() {
 async function togglePip() {
   if (pip) return pip.close();
   if (!('documentPictureInPicture' in window)) {
-    return toast('I sottotitoli flottanti richiedono Chrome desktop.');
+    return toast('Floating captions require desktop Chrome.');
   }
   pip = await documentPictureInPicture.requestWindow({ width: 640, height: 200 });
   const doc = pip.document;
-  doc.title = 'Sottotitoli';
+  doc.title = 'Captions';
   const link = doc.createElement('link');
   link.rel = 'stylesheet';
   link.href = new URL('style.css', location.href).href;
@@ -196,7 +199,7 @@ async function startChannel(key) {
     });
     if (cancelled()) return source.stop();
 
-    source.addEventListener('ended', () => stopChannel(key, 'Condivisione interrotta'));
+    source.addEventListener('ended', () => stopChannel(key, 'Sharing stopped'));
     ch.source = source;
     ch.session = session;
     wireSession(key, session);
@@ -273,20 +276,20 @@ async function requestSessionUrl() {
   try {
     response = await fetch('/api/token', { method: 'POST' });
   } catch {
-    throw new Error('server locale non raggiungibile');
+    throw new Error('local server unreachable');
   }
   const body = await response.json().catch(() => ({}));
   if (!response.ok || !body.url) {
     const fatal = Boolean(body.fatal);
-    throw Object.assign(new Error(body.error || `token non ottenuto (HTTP ${response.status})`), { fatal, immediate: fatal });
+    throw Object.assign(new Error(body.error || `could not get a token (HTTP ${response.status})`), { fatal, immediate: fatal });
   }
   return body.url;
 }
 
 function mediaErrorMessage(error) {
-  if (error?.name === 'NotAllowedError') return 'Permesso negato o condivisione annullata';
-  if (error?.name === 'NotFoundError' || error?.name === 'OverconstrainedError') return 'Dispositivo audio non trovato';
-  if (error?.name === 'NotReadableError') return 'Dispositivo audio occupato da un’altra app';
+  if (error?.name === 'NotAllowedError') return 'Permission denied or sharing cancelled';
+  if (error?.name === 'NotFoundError' || error?.name === 'OverconstrainedError') return 'Audio device not found';
+  if (error?.name === 'NotReadableError') return 'Audio device is in use by another app';
   return error?.message || String(error);
 }
 
@@ -296,7 +299,7 @@ function restartSessions() {
 
 async function startAll() {
   const keys = Object.keys(channels).filter((key) => settings[key].enabled);
-  if (!keys.length) return toast('Attiva almeno una sorgente.');
+  if (!keys.length) return toast('Turn on at least one source.');
   startedAt = Date.now();
   for (const ch of Object.values(channels)) ch.sentMs = ch.outBytes = 0;
   launching = true;
@@ -318,7 +321,7 @@ function syncLive() {
   if (live) stoppedAt = 0;
   else if (startedAt && !stoppedAt) stoppedAt = Date.now();
   const button = $('#start');
-  button.textContent = live ? 'Ferma' : 'Avvia';
+  button.textContent = live ? 'Stop' : 'Start';
   button.classList.toggle('is-live', live);
   for (const key of Object.keys(channels)) {
     channels[key].card.classList.toggle('is-running', isRunning(channels[key]));
@@ -333,11 +336,11 @@ function setStatus(key, state, message = '') {
   ch.status = { state, message };
   const el = $('[data-role="status"]', ch.card);
   const text = {
-    stopped: message || (settings[key].enabled ? 'Pronto' : 'Spento'),
-    starting: 'Avvio…',
-    connecting: 'Connessione…',
-    live: `In ascolto · ${ch.source?.description ?? ''}`,
-    reconnecting: `Riconnessione · ${message}`,
+    stopped: message || (settings[key].enabled ? 'Ready' : 'Off'),
+    starting: 'Starting…',
+    connecting: 'Connecting…',
+    live: `Listening · ${ch.source?.description ?? ''}`,
+    reconnecting: `Reconnecting · ${message}`,
     error: message,
   }[state];
   el.textContent = text;
@@ -362,12 +365,12 @@ async function refreshDevices() {
   const options = labelled.map((d) => new Option(d.label, d.deviceId));
 
   const others = field('others', 'source');
-  const inputs = Object.assign(document.createElement('optgroup'), { label: 'Ingresso audio (es. BlackHole)' });
+  const inputs = Object.assign(document.createElement('optgroup'), { label: 'Audio input (e.g. BlackHole)' });
   inputs.append(...options.map((o) => o.cloneNode(true)));
-  others.replaceChildren(new Option('Scheda o schermo condiviso', 'display'), ...(labelled.length ? [inputs] : []));
+  others.replaceChildren(new Option('Shared tab or screen', 'display'), ...(labelled.length ? [inputs] : []));
 
   const me = field('me', 'source');
-  me.replaceChildren(...(labelled.length ? options : [new Option('Microfono predefinito', 'default')]));
+  me.replaceChildren(...(labelled.length ? options : [new Option('Default microphone', 'default')]));
 
   for (const key of Object.keys(channels)) {
     const select = field(key, 'source');
@@ -395,11 +398,10 @@ function loadSettings() {
 const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
 function fillLanguages(select) {
-  const sorted = Object.entries(LANGUAGES).sort(([, a], [, b]) => a.localeCompare(b, 'it'));
-  const frequent = Object.assign(document.createElement('optgroup'), { label: 'Frequenti' });
+  const frequent = Object.assign(document.createElement('optgroup'), { label: 'Frequent' });
   frequent.append(...FREQUENT.map((code) => new Option(languageName(code), code)));
-  const all = Object.assign(document.createElement('optgroup'), { label: 'Tutte' });
-  all.append(...sorted.map(([code, name]) => new Option(name, code)));
+  const all = Object.assign(document.createElement('optgroup'), { label: 'All languages' });
+  all.append(...Object.entries(LANGUAGES).map(([code, name]) => new Option(name, code)));
   select.replaceChildren(frequent, all);
 }
 
@@ -497,19 +499,19 @@ function bindControls() {
     if (isAtEnd()) $('#jump').hidden = true;
   });
   $('#copy').addEventListener('click', async () => {
-    if (!transcript.segments.length) return toast('La trascrizione è vuota.');
+    if (!transcript.segments.length) return toast('The transcript is empty.');
     await navigator.clipboard.writeText(transcript.toMarkdown(LABELS));
-    toast('Trascrizione copiata.');
+    toast('Transcript copied.');
   });
   $('#export').addEventListener('click', () => {
-    if (!transcript.segments.length) return toast('La trascrizione è vuota.');
+    if (!transcript.segments.length) return toast('The transcript is empty.');
     const stamp = new Date().toISOString().slice(0, 16).replace('T', '-').replace(':', '');
     const url = URL.createObjectURL(new Blob([transcript.toMarkdown(LABELS)], { type: 'text/markdown' }));
-    Object.assign(document.createElement('a'), { href: url, download: `trascrizione-${stamp}.md` }).click();
+    Object.assign(document.createElement('a'), { href: url, download: `transcript-${stamp}.md` }).click();
     URL.revokeObjectURL(url);
   });
   $('#clear').addEventListener('click', () => {
-    if (!transcript.segments.length || !confirm('Svuotare la trascrizione?')) return;
+    if (!transcript.segments.length || !confirm('Clear the transcript?')) return;
     transcript.clear();
     for (const el of segmentElements.values()) el.remove();
     segmentElements.clear();
@@ -559,7 +561,7 @@ function tick() {
   const cost = inputMin * PRICE_PER_MIN.input + outputMin * PRICE_PER_MIN.output;
   const el = $('#cost');
   el.textContent = `$${cost.toFixed(2)}`;
-  el.title = `Stima a tariffa paid tier: ${inputMin.toFixed(1)} min di audio inviato, ${outputMin.toFixed(1)} min di audio tradotto ricevuto.`;
+  el.title = `Estimate at paid-tier rates: ${inputMin.toFixed(1)} min of audio sent, ${outputMin.toFixed(1)} min of translated audio received.`;
 }
 
 async function init() {
@@ -572,16 +574,16 @@ async function init() {
   setInterval(tick, 1000);
 
   if (!window.isSecureContext) {
-    banner('Apri l’app da http://localhost: su un indirizzo non sicuro il browser blocca microfono e condivisione.');
+    banner('Open the app from http://localhost: on an insecure address the browser blocks the microphone and screen sharing.');
   }
   try {
     server = await (await fetch('/api/config')).json();
   } catch {
-    return banner('Il server locale non risponde. Avvialo con yarn start.');
+    return banner('The local server is not responding. Start it with yarn start.');
   }
   $('#model').textContent = server.model;
-  if (server.mock) banner('Modalità demo: le frasi sono simulate e Gemini non viene chiamato.', 'info');
-  else if (!server.hasKey) banner('Manca GEMINI_API_KEY nel file .env del server.');
+  if (server.mock) banner('Demo mode: sentences are simulated and Gemini is not called.', 'info');
+  else if (!server.hasKey) banner('GEMINI_API_KEY is missing from the server .env file.');
 }
 
 init();

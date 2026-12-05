@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Web app (Chrome desktop, served by `yarn start` at http://localhost:5173) that live-translates meeting audio with Gemini 4 Live Translate (`gemini-4-live-translate`, Gemini Live API). Two channels, each its own Live session: `others` ("Riunione": shared tab/window/screen audio or an input device such as BlackHole) and `me` ("Tu": microphone), each with its own target language. Shows translation with original below, optional translated-audio playback, Document PiP captions, Markdown export, transcript in localStorage, cost estimate. User-facing README is in Italian.
+Web app (Chrome desktop, served by `yarn start` at http://localhost:5173) that live-translates meeting audio with Gemini 4 Live Translate (`gemini-4-live-translate`, Gemini Live API). Two channels, each its own Live session: `others` ("Meeting": shared tab/window/screen audio or an input device such as BlackHole) and `me` ("You": microphone), each with its own target language. First-run target defaults come from the browser language: the Meeting target is the browser language; the You channel targets English and is off by default when the browser is English. Shows translation with original below, optional translated-audio playback, Document PiP captions, Markdown export, transcript in localStorage, cost estimate.
 
 ## Architecture
 
@@ -13,8 +13,8 @@ Web app (Chrome desktop, served by `yarn start` at http://localhost:5173) that l
 | `public/pcm-worklet.js` | AudioWorklet: mono downmix, resample, 100 ms chunks of 16-bit LE PCM plus RMS. |
 | `public/live-session.js` | `LiveSession`: one logical stream over raw WebSocket; setup, audio send, rotation, reconnect with backoff, fatal close codes. |
 | `public/transcript.js` | `Transcript`: turns transcription chunks into segments. No DOM. |
-| `public/languages.js` | Target language codes and Italian names. |
-| `public/index.html`, `style.css` | Markup (Italian) and styles. |
+| `public/languages.js` | Target language codes and English names. |
+| `public/index.html`, `style.css` | Markup and styles. |
 | `docs/gemini-live-protocol.md` | Verified protocol facts. |
 
 Data flow: capture (`AudioSource`) -> `pcm-worklet` chunks -> `LiveSession.pushAudio` -> WebSocket -> Gemini -> `LiveSession` events (`transcript`, `audio`, `turn`, `closed`) -> `Transcript.add/end` -> `onChange` -> DOM (`renderSegment`, `renderPip`) and localStorage. `audio` events go to `PcmPlayer` if "listen" is on.
@@ -28,7 +28,7 @@ Data flow: capture (`AudioSource`) -> `pcm-worklet` chunks -> `LiveSession.pushA
 - Transcript logic stays DOM-free and tested (`test/`). Rendering lives in `app.js`.
 - In `app.js`, `live` is derived from channel state in `syncLive()`; never set it directly. A start in progress is cancelled by bumping the channel `epoch` (`stopChannel`), checked after every await in `startChannel`.
 - The transcript is saved to localStorage throttled (not debounced, it changes continuously) and on `pagehide`.
-- UI copy is Italian; code, comments, identifiers and docs (except README) are English.
+- All copy is English: UI, code, comments, docs.
 - CSP in `server.js` (`default-src 'self'`, `connect-src 'self' wss://generativelanguage.googleapis.com`, `img-src 'self' data:`) must allow anything new the page loads or connects to. Update it together with the feature.
 - The mock must mirror the real protocol (same message shapes, binary JSON frames, rejecting invalid setup/audio with 1007). Never loosen it to make a change pass.
 - Fatal close codes: 1007 (invalid setup), 1008 (auth/quota); fatal after 3 failures, or immediately for token errors flagged `fatal` by the server.
@@ -39,7 +39,8 @@ Data flow: capture (`AudioSource`) -> `pcm-worklet` chunks -> `LiveSession.pushA
 - `yarn dev`: same with `node --watch`
 - `yarn mock`: demo mode with fake Gemini (needs `yarn install` for `ws`); `MOCK_GOAWAY_MS=5000 yarn mock` triggers rotation
 - `yarn test`: `node --test test/*.test.js` (transcript, live-session over WebSocket against the mock, server; ~4 s)
-- `yarn test:e2e`: `playwright-core` against mock mode (`test/e2e.mjs`). Uses `CHROME_PATH` if set, else installed Google Chrome, else Playwright's bundled Chromium. `SCREENSHOT=out.png` saves a frame of the running app: look at it after UI changes.
+- `yarn test:e2e`: `playwright-core` against mock mode (`test/e2e.mjs`). Uses `CHROME_PATH` if set, else installed Google Chrome, else Playwright's bundled Chromium. `SCREENSHOT=out.png` saves a frame of the running app: look at it after UI changes. Browser helpers shared with the screenshot script live in `test/browser.mjs`.
+- `yarn screenshot`: regenerates `docs/screenshot.png` for the README (`scripts/screenshot.mjs`, staged: real source labels, no demo banner). Rerun it when the UI changes visibly.
 
 ## Verifying a change
 

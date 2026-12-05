@@ -2,14 +2,35 @@
   "name": "audio-live-translation",
   "version": "0.1.0",
   "private": true,
-  "description": "Traduzione e trascrizione live dell'audio delle riunioni con Gemini 4 Live Translate",
+  "description": "Real-time meeting translation and live transcripts in Chrome, built for Google's gemini-4-live-translate model (Gemini Live API)",
+  "keywords": [
+    "gemini",
+    "gemini-live",
+    "gemini-4-live-translate",
+    "live-translation",
+    "speech-translation",
+    "transcription",
+    "live-captions",
+    "meetings",
+    "web-audio"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sacconazzo/audio-live-translation.git"
+  },
+  "homepage": "https://github.com/sacconazzo/audio-live-translation#readme",
+  "bugs": {
+    "url": "https://github.com/sacconazzo/audio-live-translation/issues"
+  },
   "type": "module",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
     "mock": "MOCK_GEMINI=1 node server.js",
     "test": "node --test test/*.test.js",
-    "test:e2e": "node test/e2e.mjs"
+    "test:e2e": "node test/e2e.mjs",
+    "screenshot": "node scripts/screenshot.mjs"
   },
   "engines": {
     "node": ">=20.12"
