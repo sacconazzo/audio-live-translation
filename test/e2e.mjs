@@ -1,4 +1,4 @@
-// Browser end-to-end check against the mock Gemini (npm run test:e2e).
+// Browser end-to-end check against the mock Gemini (yarn test:e2e).
 // Chrome's fake media devices feed both channels; the mock sends goAway early
 // so a connection rotation happens during the run.
 //

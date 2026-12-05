@@ -18,8 +18,8 @@ description: Use when Gemini Live API errors appear (setup rejected, 1007/1008, 
    3. Client: `public/live-session.js` (wire handling, close codes, timings), `buildSetup` in `public/app.js`, `public/languages.js` if the language list changed, cost constants in `app.js` if pricing changed
    4. `server.js`: `API_VERSION`, `TOKEN_ENDPOINT`, `LIVE_ENDPOINT`, token body, CSP if hosts changed
    5. Tests in `test/`, and `README.md` costs/limits if they changed
-4. Run `npm test` and `npm run test:e2e`. Both must pass.
-5. If a real `GEMINI_API_KEY` is available, run `npm start` and check one live session in Chrome; the mock cannot prove real behavior.
+4. Run `yarn test` and `yarn test:e2e`. Both must pass.
+5. If a real `GEMINI_API_KEY` is available, run `yarn start` and check one live session in Chrome; the mock cannot prove real behavior.
 6. Set "Last verified" in `docs/gemini-live-protocol.md` to today's date. Only bump it if all sources were actually re-read.
 
 Do not mark something as verified that was only inferred. If session resumption or compression gets documented for the translate model, reassess the rotation design in `AGENTS.md` before changing it.

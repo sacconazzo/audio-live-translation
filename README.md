@@ -17,10 +17,10 @@ Mostra il testo tradotto con l'originale sotto, riproduce opzionalmente l'audio 
 
 ```sh
 cp .env.example .env     # inserisci GEMINI_API_KEY
-npm start
+yarn start
 ```
 
-Apri http://localhost:5173. `npm install` serve solo per i test e per la modalità demo (installa `ws`).
+Apri http://localhost:5173. `yarn install` serve solo per i test e per la modalità demo (installa `ws`).
 
 Variabili opzionali in `.env`: `PORT`, `HOST` (con `0.0.0.0` imposta anche `APP_PASSWORD`, che attiva Basic Auth), `GEMINI_MODEL`, `TOKEN_TTL_MIN`. Vedi `.env.example`.
 
@@ -60,17 +60,17 @@ Tariffa paid tier, audio a 25 token/s: input $3,50 / 1M token (circa $0,0053/min
 ## Modalità demo
 
 ```sh
-npm install
-npm run mock
+yarn install
+yarn mock
 ```
 
-Usa un finto Gemini (`mock/gemini-mock.js`) con frasi scriptate: nessuna chiave, nessuna chiamata a Google. `MOCK_GOAWAY_MS=5000 npm run mock` simula il preavviso di chiusura della connessione per provare la rotazione.
+Usa un finto Gemini (`mock/gemini-mock.js`) con frasi scriptate: nessuna chiave, nessuna chiamata a Google. `MOCK_GOAWAY_MS=5000 yarn mock` simula il preavviso di chiusura della connessione per provare la rotazione.
 
 ## Test
 
 ```sh
-npm test            # node:test: trascrizione, sessione Live via WebSocket contro il mock, server
-npm run test:e2e    # Chrome headless in modalità demo (test/e2e.mjs); CHROME_PATH per un browser specifico
+yarn test           # node:test: trascrizione, sessione Live via WebSocket contro il mock, server
+yarn test:e2e       # Chrome headless in modalità demo (test/e2e.mjs); CHROME_PATH per un browser specifico
 ```
 
 ## Problemi comuni
@@ -80,7 +80,7 @@ npm run test:e2e    # Chrome headless in modalità demo (test/e2e.mjs); CHROME_P
 | "Nessun audio condiviso" | Nel selettore di Chrome manca l'opzione audio. Riprova e attiva l'audio della scheda (o di sistema). Altrimenti usa BlackHole. |
 | "Permesso negato o condivisione annullata" | Hai annullato il selettore o negato il microfono. Consenti il microfono per localhost nelle impostazioni del sito. |
 | Banner "Apri l'app da http://localhost" | Contesto non sicuro (IP di rete o HTTP remoto). Usa `http://localhost:5173`. |
-| "Manca GEMINI_API_KEY" | Chiave assente in `.env`; riavvia `npm start`. |
+| "Manca GEMINI_API_KEY" | Chiave assente in `.env`; riavvia `yarn start`. |
 | "configurazione rifiutata (1007)" | Gemini ha rifiutato la configurazione (modello o parametri). Controlla `GEMINI_MODEL` e le Impostazioni. |
 | "accesso negato o quota esaurita (1008)" | Chiave non valida o quota esaurita. Dopo 3 tentativi il canale si ferma con errore. |
 | "Riconnessione" ripetuta | Rete instabile o limite di frequenza: l'app riprova con attesa crescente e conserva fino a circa 15 s di audio. |

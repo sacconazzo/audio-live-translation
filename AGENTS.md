@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Web app (Chrome desktop, served by `npm start` at http://localhost:5173) that live-translates meeting audio with Gemini 4 Live Translate (`gemini-4-live-translate`, Gemini Live API). Two channels, each its own Live session: `others` ("Riunione": shared tab/window/screen audio or an input device such as BlackHole) and `me` ("Tu": microphone), each with its own target language. Shows translation with original below, optional translated-audio playback, Document PiP captions, Markdown export, transcript in localStorage, cost estimate. User-facing README is in Italian.
+Web app (Chrome desktop, served by `yarn start` at http://localhost:5173) that live-translates meeting audio with Gemini 4 Live Translate (`gemini-4-live-translate`, Gemini Live API). Two channels, each its own Live session: `others` ("Riunione": shared tab/window/screen audio or an input device such as BlackHole) and `me` ("Tu": microphone), each with its own target language. Shows translation with original below, optional translated-audio playback, Document PiP captions, Markdown export, transcript in localStorage, cost estimate. User-facing README is in Italian.
 
 ## Architecture
 
@@ -35,15 +35,15 @@ Data flow: capture (`AudioSource`) -> `pcm-worklet` chunks -> `LiveSession.pushA
 
 ## Commands
 
-- `npm start`: real Gemini, needs `GEMINI_API_KEY` in `.env`
-- `npm run dev`: same with `node --watch`
-- `npm run mock`: demo mode with fake Gemini (needs `npm install` for `ws`); `MOCK_GOAWAY_MS=5000 npm run mock` triggers rotation
-- `npm test`: `node --test test/*.test.js` (transcript, live-session over WebSocket against the mock, server; ~4 s)
-- `npm run test:e2e`: `playwright-core` against mock mode (`test/e2e.mjs`). Uses `CHROME_PATH` if set, else installed Google Chrome, else Playwright's bundled Chromium. `SCREENSHOT=out.png` saves a frame of the running app: look at it after UI changes.
+- `yarn start`: real Gemini, needs `GEMINI_API_KEY` in `.env`
+- `yarn dev`: same with `node --watch`
+- `yarn mock`: demo mode with fake Gemini (needs `yarn install` for `ws`); `MOCK_GOAWAY_MS=5000 yarn mock` triggers rotation
+- `yarn test`: `node --test test/*.test.js` (transcript, live-session over WebSocket against the mock, server; ~4 s)
+- `yarn test:e2e`: `playwright-core` against mock mode (`test/e2e.mjs`). Uses `CHROME_PATH` if set, else installed Google Chrome, else Playwright's bundled Chromium. `SCREENSHOT=out.png` saves a frame of the running app: look at it after UI changes.
 
 ## Verifying a change
 
-Use the `verify-app` skill. In short: `npm test`, `npm run test:e2e`, then a manual pass in Chrome with `npm run mock`. Anything touching real-API behavior needs a run with a real `GEMINI_API_KEY` too; the mock cannot prove it.
+Use the `verify-app` skill. In short: `yarn test`, `yarn test:e2e`, then a manual pass in Chrome with `yarn mock`. Anything touching real-API behavior needs a run with a real `GEMINI_API_KEY` too; the mock cannot prove it.
 
 ## API facts
 

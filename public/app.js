@@ -577,7 +577,7 @@ async function init() {
   try {
     server = await (await fetch('/api/config')).json();
   } catch {
-    return banner('Il server locale non risponde. Avvialo con npm start.');
+    return banner('Il server locale non risponde. Avvialo con yarn start.');
   }
   $('#model').textContent = server.model;
   if (server.mock) banner('Modalità demo: le frasi sono simulate e Gemini non viene chiamato.', 'info');
