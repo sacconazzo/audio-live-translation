@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+          # Yarn comes from Corepack (packageManager in package.json), enabled below.
+          package-manager-cache: false
       - run: corepack enable
       - run: yarn install --immutable
       - run: yarn test
