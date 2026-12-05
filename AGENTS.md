@@ -6,7 +6,7 @@ Web app (Chrome desktop, served by `yarn start` at http://localhost:5173) that l
 
 | File | Responsibility |
 |---|---|
-| `server.js` | Static server for `public/`, `/api/config`, `/api/token` (POST, same-origin, 30/min) that mints single-use ephemeral tokens from `GEMINI_API_KEY`. Host check, optional Basic Auth (`APP_PASSWORD`), CSP and security headers. `MOCK_GEMINI=1` returns a mock WebSocket URL and attaches the mock. |
+| `server.js` | Static server for `public/`, `/api/config`, `/api/token` (POST, same-origin, 30/min) that mints single-use ephemeral tokens from `GEMINI_API_KEY`. Host check, optional Basic Auth (`APP_PASSWORD`), optional edge-proxy secret (`EDGE_SECRET`), CSP and security headers. `MOCK_GEMINI=1` returns a mock WebSocket URL and attaches the mock. |
 | `mock/gemini-mock.js` | Fake Gemini Live endpoint (`/mock-live`, uses `ws`, a devDependency). Validates setup and audio like the real service, answers with scripted transcripts. `MOCK_GOAWAY_MS` sends `goAway`. |
 | `public/app.js` | UI controller: settings, channels, `buildSetup`, token fetch, DOM rendering, PiP, export, cost. |
 | `public/audio.js` | `AudioSource` (getDisplayMedia / getUserMedia, AudioContext at 16 kHz, worklet), `PcmPlayer` (24 kHz playback), `listInputDevices`. |
@@ -16,6 +16,7 @@ Web app (Chrome desktop, served by `yarn start` at http://localhost:5173) that l
 | `public/languages.js` | Target language codes and English names. |
 | `public/index.html`, `style.css` | Markup and styles. |
 | `docs/gemini-live-protocol.md` | Verified protocol facts. |
+| `Dockerfile`, `.dockerignore` | Container image: `package.json`, `server.js`, `public/` only, no install step. |
 
 Data flow: capture (`AudioSource`) -> `pcm-worklet` chunks -> `LiveSession.pushAudio` -> WebSocket -> Gemini -> `LiveSession` events (`transcript`, `audio`, `turn`, `closed`) -> `Transcript.add/end` -> `onChange` -> DOM (`renderSegment`, `renderPip`) and localStorage. `audio` events go to `PcmPlayer` if "listen" is on.
 
@@ -29,6 +30,8 @@ Data flow: capture (`AudioSource`) -> `pcm-worklet` chunks -> `LiveSession.pushA
 - In `app.js`, `live` is derived from channel state in `syncLive()`; never set it directly. A start in progress is cancelled by bumping the channel `epoch` (`stopChannel`), checked after every await in `startChannel`.
 - The transcript is saved to localStorage throttled (not debounced, it changes continuously) and on `pagehide`.
 - All copy is English: UI, code, comments, docs.
+- Binding beyond loopback needs `APP_PASSWORD` or `EDGE_SECRET`; the server refuses to start otherwise. With `EDGE_SECRET` every request must carry `x-edge-secret` (timing-safe compare), and only then is `x-original-host` trusted as the public host for the same-origin check. Both headers are stripped before handling.
+- This is a public repo: deployment stays generic. No personal domains, project IDs, service URLs or secret names in code, docs or commits.
 - CSP in `server.js` (`default-src 'self'`, `connect-src 'self' wss://generativelanguage.googleapis.com`, `img-src 'self' data:`) must allow anything new the page loads or connects to. Update it together with the feature.
 - The mock must mirror the real protocol (same message shapes, binary JSON frames, rejecting invalid setup/audio with 1007). Never loosen it to make a change pass.
 - Fatal close codes: 1007 (invalid setup), 1008 (auth/quota); fatal after 3 failures, or immediately for token errors flagged `fatal` by the server.

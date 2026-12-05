@@ -72,7 +72,7 @@ A one-hour meeting with both channels costs about $2-2.5 (Meeting only: about $1
 
 - The API key stays on the local server. The browser only receives single-use ephemeral tokens.
 - Audio streams directly from the browser to Google. Nothing is recorded; only the transcript text is kept, in the browser's localStorage.
-- By default the server listens on 127.0.0.1. Binding to a non-loopback `HOST` requires `APP_PASSWORD` (Basic Auth), or the server refuses to start (demo mode excepted: it uses no key).
+- By default the server listens on 127.0.0.1. Binding to a non-loopback `HOST` requires `APP_PASSWORD` (Basic Auth) or `EDGE_SECRET` (see [Deploying](#deploying)), or the server refuses to start (demo mode excepted: it uses no key).
 
 ## Configuration
 
@@ -85,7 +85,26 @@ Set in `.env` (see `.env.example`).
 | `HOST` | `127.0.0.1` | Address to bind. Anything other than loopback requires `APP_PASSWORD`. |
 | `GEMINI_MODEL` | `gemini-4-live-translate` | Model name. |
 | `APP_PASSWORD` | none | If set, the page asks for Basic Auth (any username). |
+| `EDGE_SECRET` | none | Shared secret an edge proxy sends in `x-edge-secret`. If set, requests without it get 403. See [Deploying](#deploying). |
 | `TOKEN_TTL_MIN` | `30` | Lifetime of each ephemeral token, in minutes. |
+
+## Deploying
+
+The `Dockerfile` builds a small image with no dependencies, for Cloud Run or any container host. Serve it over HTTPS: Chrome only captures audio in a secure context.
+
+Anyone who can open the page can spend your API key, so protect it in one of two ways:
+
+- `APP_PASSWORD`: Basic Auth in the app itself.
+- `EDGE_SECRET`: for an edge that already enforces access, such as a Cloudflare Worker behind Cloudflare Access. The edge forwards every request with `x-edge-secret: <EDGE_SECRET>` and `x-original-host: <public host>`. Requests without the secret get 403, so the platform URL (such as `*.run.app`) cannot be used to bypass the edge.
+
+On Cloud Run, with both values in Secret Manager:
+
+```sh
+gcloud run deploy live-translate --source . --region <region> --allow-unauthenticated \
+  --set-secrets GEMINI_API_KEY=<key-secret>:latest,EDGE_SECRET=<edge-secret>:latest
+```
+
+`--allow-unauthenticated` lets the edge reach the service; access is enforced by the edge and by `EDGE_SECRET`.
 
 ## How it works
 
@@ -100,6 +119,7 @@ Capture (`getDisplayMedia` or `getUserMedia`) -> AudioWorklet producing 16 kHz P
 | `public/live-session.js` | One logical stream over WebSocket: setup, rotation, reconnect with backoff. |
 | `public/transcript.js` | Turns transcription chunks into segments. No DOM. |
 | `docs/gemini-live-protocol.md` | Protocol facts the code relies on. |
+| `Dockerfile` | Container image for deployment. |
 
 ## Development
 
