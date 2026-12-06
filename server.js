@@ -7,10 +7,15 @@ import http from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-try {
-  process.loadEnvFile();
-} catch {
-  /* .env is optional */
+// ENV_FILE points at another env file, such as a secret mounted as a file; it must exist. .env is optional.
+if (process.env.ENV_FILE) {
+  process.loadEnvFile(process.env.ENV_FILE);
+} else {
+  try {
+    process.loadEnvFile();
+  } catch {
+    /* .env is optional */
+  }
 }
 
 const env = process.env;
@@ -19,6 +24,7 @@ const HOST = env.HOST || '127.0.0.1';
 const API_KEY = env.GEMINI_API_KEY || '';
 const MODEL = env.GEMINI_MODEL || 'gemini-4-live-translate';
 const APP_PASSWORD = env.APP_PASSWORD || '';
+const EDGE_SECRET = env.EDGE_SECRET || '';
 const TOKEN_TTL_MIN = Number(env.TOKEN_TTL_MIN) || 30;
 const MOCK = env.MOCK_GEMINI === '1';
 
@@ -87,13 +93,30 @@ async function createSessionUrl() {
   return `${LIVE_ENDPOINT}?access_token=${encodeURIComponent(body.name)}`;
 }
 
+function safeEqual(value, expected) {
+  const a = Buffer.from(String(value ?? ''));
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 function isAuthorized(req) {
   if (!APP_PASSWORD) return true;
   const [scheme, encoded = ''] = (req.headers.authorization || '').split(' ');
   if (scheme !== 'Basic') return false;
-  const password = Buffer.from(Buffer.from(encoded, 'base64').toString().replace(/^[^:]*:/, ''));
-  const expected = Buffer.from(APP_PASSWORD);
-  return password.length === expected.length && timingSafeEqual(password, expected);
+  return safeEqual(Buffer.from(encoded, 'base64').toString().replace(/^[^:]*:/, ''), APP_PASSWORD);
+}
+
+// Behind an edge proxy (e.g. a Cloudflare Worker with Cloudflare Access in front of Cloud Run) every
+// request must carry the shared secret, so the platform URL cannot bypass the edge and its access
+// policy. Only then is x-original-host, the public host, trusted for the same-origin check.
+function isFromEdge(req) {
+  const { 'x-edge-secret': secret, 'x-original-host': originalHost } = req.headers;
+  delete req.headers['x-edge-secret'];
+  delete req.headers['x-original-host'];
+  if (!EDGE_SECRET) return true;
+  if (!safeEqual(secret, EDGE_SECRET)) return false;
+  if (originalHost) req.headers.host = originalHost;
+  return true;
 }
 
 // Blocks DNS rebinding and cross-site token requests when bound to loopback.
@@ -125,6 +148,7 @@ async function serveStatic(req, res, pathname) {
 }
 
 async function handle(req, res) {
+  if (!isFromEdge(req)) throw new HttpError(403, 'Forbidden');
   if (!isAllowedHost(req)) throw new HttpError(403, 'Host not allowed');
   if (!isAuthorized(req)) {
     res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Live Translate", charset="UTF-8"' });
@@ -140,7 +164,7 @@ async function handle(req, res) {
     if (!isSameOrigin(req)) throw new HttpError(403, 'Origin not allowed');
     if (!takeTokenSlot()) throw new HttpError(429, 'Too many token requests, try again shortly');
     if (MOCK) return sendJson(res, 200, { url: `ws://${req.headers.host}/mock-live?access_token=mock-${Date.now()}` });
-    if (!API_KEY) throw new HttpError(500, 'GEMINI_API_KEY is not set in the .env file', true);
+    if (!API_KEY) throw new HttpError(500, 'GEMINI_API_KEY is not set (.env file or environment)', true);
     return sendJson(res, 200, { url: await createSessionUrl() });
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
@@ -159,8 +183,8 @@ export function createServer() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  if (!LOOPBACK.has(HOST) && !APP_PASSWORD && !MOCK) {
-    console.error(`HOST=${HOST} exposes the server on the network: set APP_PASSWORD, otherwise anyone can use your API key.`);
+  if (!LOOPBACK.has(HOST) && !APP_PASSWORD && !EDGE_SECRET && !MOCK) {
+    console.error(`HOST=${HOST} exposes the server on the network: set APP_PASSWORD or EDGE_SECRET, otherwise anyone can use your API key.`);
     process.exit(1);
   }
   const server = createServer();
@@ -171,6 +195,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   server.listen(PORT, HOST, () => {
     const host = LOOPBACK.has(HOST) ? 'localhost' : HOST;
     console.log(`Live Translate on http://${host}:${PORT}${MOCK ? '  (demo mode, Gemini simulated)' : ''}`);
-    if (!MOCK && !API_KEY) console.warn('Warning: GEMINI_API_KEY is missing from the .env file');
+    if (!MOCK && !API_KEY) console.warn('Warning: GEMINI_API_KEY is not set (.env file or environment)');
   });
 }
