@@ -386,9 +386,23 @@ input[type='range'] { width: 140px; accent-color: var(--text); }
 
 /* ── Floating captions (Document Picture-in-Picture) ───────────────────── */
 
-body.pip { display: block; padding: 14px 18px; background: #0b0c0e; color: #f2f3f5; overflow: hidden; }
+body.pip { display: block; background: #0b0c0e; color: #f2f3f5; overflow: hidden; }
 
-.pip-feed { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; min-height: calc(100vh - 28px); }
+.pip-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 14px 18px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #3a3f47 transparent;
+}
+
+/* Keeps a short transcript at the bottom and shrinks to nothing once lines overflow, so the oldest stay reachable. */
+.pip-feed::before { content: ''; flex: 1 0 0; }
+
+.pip-feed:empty::after { content: 'Waiting for speech…'; color: #8a9099; }
 
 .pip-line {
   padding-left: 12px;
@@ -402,7 +416,7 @@ body.pip { display: block; padding: 14px 18px; background: #0b0c0e; color: #f2f3
 
 .pip-line[data-speaker='me'] { border-left-color: #e7a64a; }
 
-.pip-empty { color: #8a9099; }
+body.pip .jump { bottom: 10px; height: 28px; border-color: #2a2f37; background: #1d2127; color: #f2f3f5; }
 
 /* ── Misc ───────────────────────────────────────────────────────────────── */
 

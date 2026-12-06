@@ -31,6 +31,8 @@ let launching = false;
 let startedAt = 0;
 let stoppedAt = 0;
 let pip = null;
+const pipLines = new Map();
+let pipEndTop = 0; // where scrollPipToEnd left the captions; Infinity once the reader scrolls up
 
 const channels = Object.fromEntries(
   ['others', 'me'].map((key) => [
@@ -77,7 +79,7 @@ function renderSegment(seg, removed = false) {
     else $('#jump').hidden = false;
   }
   $('#empty').hidden = segmentElements.size > 0;
-  renderPip();
+  renderPip(seg, removed);
   // Throttled, not debounced: during a meeting the transcript changes continuously.
   persistTimer ||= setTimeout(persistTranscript, 1000);
 }
@@ -124,29 +126,62 @@ function setText(el, text, interim) {
   el.append(span);
 }
 
-const isAtEnd = () => feed.scrollHeight - feed.scrollTop - feed.clientHeight < 48;
+const isAtEnd = (el = feed) => el.scrollHeight - el.scrollTop - el.clientHeight < 48;
 function scrollToEnd() {
   feed.scrollTop = feed.scrollHeight;
   $('#jump').hidden = true;
 }
 
-function renderPip() {
+// The floating captions mirror the whole transcript and follow the newest line while the reader is at
+// the end. Scrolling up pauses that until they scroll back down or press "Back to live".
+// Following is read from the scroll position, not from scroll events: those arrive a frame late, so a
+// line rendered in between would snap the reader back down. A resize or a bigger font leaves a gap
+// below too, but keeps scrollTop where it was, so it does not count as scrolling up.
+function isPipFollowing(list) {
+  if (isAtEnd(list)) return true;
+  if (list.scrollTop < pipEndTop) pipEndTop = Infinity;
+  return pipEndTop !== Infinity;
+}
+
+/** Applies one segment change; without a segment it rebuilds the captions from the transcript. */
+function renderPip(seg, removed = false) {
   if (!pip) return;
   const doc = pip.document;
-  const lines = transcript.segments.slice(-3).map((seg) => {
-    const p = doc.createElement('p');
-    p.className = `pip-line${seg.final ? '' : ' is-live'}`;
-    p.dataset.speaker = seg.speaker;
-    p.textContent = seg.translation.trim() || seg.original.trim() || '…';
-    return p;
-  });
-  if (!lines.length) {
-    const p = doc.createElement('p');
-    p.className = 'pip-empty';
-    p.textContent = 'Waiting for speech…';
-    lines.push(p);
+  const list = $('.pip-feed', doc);
+  const follow = !seg || isPipFollowing(list);
+  if (!seg) {
+    pipLines.clear();
+    list.replaceChildren(...transcript.segments.map((s) => paintPipLine(doc, s)));
+  } else if (removed) {
+    pipLines.get(seg.id)?.remove();
+    pipLines.delete(seg.id);
+  } else if (pipLines.has(seg.id)) {
+    paintPipLine(doc, seg);
+  } else {
+    list.append(paintPipLine(doc, seg));
   }
-  $('.pip-feed', doc).replaceChildren(...lines);
+  if (follow) scrollPipToEnd();
+  else $('.jump', doc).hidden = false;
+}
+
+function paintPipLine(doc, seg) {
+  let line = pipLines.get(seg.id);
+  if (!line) {
+    line = doc.createElement('p');
+    line.dataset.speaker = seg.speaker;
+    pipLines.set(seg.id, line);
+  }
+  line.className = `pip-line${seg.final ? '' : ' is-live'}`;
+  line.textContent = seg.translation.trim() || seg.original.trim() || '…';
+  return line;
+}
+
+function scrollPipToEnd() {
+  if (!pip) return;
+  const list = $('.pip-feed', pip.document);
+  list.scrollTop = list.scrollHeight;
+  pipEndTop = list.scrollTop;
+  $('.jump', pip.document).hidden = true;
 }
 
 async function togglePip() {
@@ -163,9 +198,17 @@ async function togglePip() {
   doc.head.append(link);
   doc.documentElement.style.setProperty('--text-size', `${settings.fontSize}px`);
   doc.body.className = 'pip';
-  doc.body.append(Object.assign(doc.createElement('div'), { className: 'pip-feed' }));
+  const list = Object.assign(doc.createElement('div'), { className: 'pip-feed' });
+  const jump = Object.assign(doc.createElement('button'), { className: 'jump', type: 'button', hidden: true, textContent: 'Back to live' });
+  doc.body.append(list, jump);
+  list.addEventListener('scroll', () => {
+    if (isAtEnd(list)) jump.hidden = true;
+  });
+  jump.addEventListener('click', scrollPipToEnd);
+  pip.addEventListener('resize', () => isPipFollowing(list) && scrollPipToEnd());
   pip.addEventListener('pagehide', () => {
     pip = null;
+    pipLines.clear();
     $('#pip').setAttribute('aria-pressed', 'false');
   });
   $('#pip').setAttribute('aria-pressed', 'true');
@@ -409,6 +452,8 @@ function applyFontSize() {
   for (const doc of [document, pip?.document].filter(Boolean)) {
     doc.documentElement.style.setProperty('--text-size', `${settings.fontSize}px`);
   }
+  const list = pip && $('.pip-feed', pip.document);
+  if (list && isPipFollowing(list)) scrollPipToEnd();
 }
 
 function bindControls() {
