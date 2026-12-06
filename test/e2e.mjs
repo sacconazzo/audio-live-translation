@@ -48,6 +48,41 @@ try {
 
   if (process.env.SCREENSHOT) await page.screenshot({ path: process.env.SCREENSHOT });
 
+  // Floating captions in a small window: they overflow, follow the newest line, hold still while
+  // scrolled up and return to the end with "Back to live".
+  const [pipPage] = await Promise.all([context.waitForEvent('page'), page.click('#pip')]);
+  await pipPage.setViewportSize({ width: 480, height: 160 });
+  const pipState = () =>
+    page.evaluate(() => {
+      const doc = documentPictureInPicture.window.document;
+      const list = doc.querySelector('.pip-feed');
+      return {
+        lines: list.children.length,
+        segments: document.querySelectorAll('.seg').length,
+        overflow: list.scrollHeight > list.clientHeight,
+        top: list.scrollTop,
+        atEnd: list.scrollHeight - list.scrollTop - list.clientHeight < 2,
+        jump: !doc.querySelector('.jump').hidden,
+      };
+    });
+  const nextLine = async (after) => {
+    await pipPage.waitForFunction((n) => document.querySelector('.pip-feed').children.length > n, after, { timeout: 15_000 });
+    return pipState();
+  };
+  let pipNow = await pipState();
+  assert.equal(pipNow.lines, pipNow.segments, 'captions mirror the whole transcript');
+  pipNow = await nextLine(pipNow.lines);
+  assert.ok(pipNow.overflow && pipNow.atEnd && !pipNow.jump, `captions follow the newest line: ${JSON.stringify(pipNow)}`);
+  await pipPage.locator('.pip-feed').evaluate((list) => list.scrollTo(0, 0));
+  await pipPage.waitForTimeout(100);
+  pipNow = await nextLine((await pipState()).lines);
+  assert.ok(pipNow.top === 0 && pipNow.jump, `scrolled-up captions hold still: ${JSON.stringify(pipNow)}`);
+  await pipPage.click('.jump');
+  pipNow = await nextLine((await pipState()).lines);
+  assert.ok(pipNow.atEnd && !pipNow.jump, `"Back to live" follows again: ${JSON.stringify(pipNow)}`);
+  await Promise.all([pipPage.waitForEvent('close'), page.click('#pip')]);
+  step('floating captions scroll and follow the newest line');
+
   // With a single channel running, switching its source restarts it instead of stopping the session.
   await page.click('#card-others [data-field="enabled"]');
   await page.locator('#card-others [data-role="status"][data-state="stopped"]').waitFor();
