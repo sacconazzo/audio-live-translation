@@ -30,6 +30,7 @@
     "mock": "MOCK_GEMINI=1 node server.js",
     "test": "node --test test/*.test.js",
     "test:e2e": "node test/e2e.mjs",
+    "icons": "node scripts/icons.mjs",
     "screenshot": "node scripts/screenshot.mjs"
   },
   "engines": {
