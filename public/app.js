@@ -9,6 +9,7 @@ const OUTPUT_BYTES_PER_MIN = 24000 * 2 * 60;
 const SETTINGS_KEY = 'live-translate:settings';
 const TRANSCRIPT_KEY = 'live-translate:transcript';
 const LABELS = { others: 'Meeting', me: 'You' };
+const PLAYBACK_TAIL_S = 0.5; // room echo and capture latency outlast the played speech
 
 // The meeting is translated into the browser language. Your own voice goes to English,
 // which is pointless (so off by default) when the browser language is English already.
@@ -237,6 +238,7 @@ async function startChannel(key) {
 
     const session = new LiveSession({ getUrl: requestSessionUrl, buildSetup: () => buildSetup(key) });
     await source.start((pcm, rms, ms) => {
+      if (source.hearsPage && replaysPlayback(key)) [pcm, rms] = [new ArrayBuffer(pcm.byteLength), 0];
       setLevel(key, rms);
       if (session.pushAudio(pcm, rms)) ch.sentMs += ms;
     });
@@ -255,6 +257,19 @@ async function startChannel(key) {
     if (!cancelled()) ch.starting = false;
     syncLive();
   }
+}
+
+/**
+ * Whether translated speech playing now would be translated again by this channel's input: speech in
+ * another language, or in its own target language when that is repeated too. It reaches microphones
+ * through the speakers and loopback or screen captures through the system mix, and would loop forever,
+ * so such inputs get silence while it plays. Speaking over the translation is lost meanwhile.
+ */
+function replaysPlayback(key) {
+  return Object.entries(channels).some(
+    ([other, ch]) =>
+      ch.player.isPlaying(PLAYBACK_TAIL_S) && (settings.echo || settings[other].target !== settings[key].target),
+  );
 }
 
 function stopChannel(key, message = '') {

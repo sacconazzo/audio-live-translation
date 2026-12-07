@@ -91,6 +91,29 @@ try {
   await Promise.all([pipPage.waitForEvent('close'), page.click('#pip')]);
   step('floating captions scroll and follow the newest line');
 
+  // A played translation must not reach the other channel's microphone (target Italian), which would
+  // translate it back in a loop; the meeting channel (target English) keeps hearing. The fake
+  // microphone beeps every 500 ms, so a meter that stays at zero means a muted input.
+  const peakLevels = (afterTranslatedWord) =>
+    page.evaluate(async (wait) => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const lastWord = () => [...document.querySelectorAll('.seg[data-speaker="others"] .seg-text')].at(-1)?.textContent;
+      const before = lastWord();
+      while (wait && lastWord() === before) await sleep(10);
+      await sleep(150); // the meter still shows the chunk before
+      const level = (key) => parseFloat(document.querySelector(`#card-${key} [data-role="level"]`).style.transform.slice(7)) || 0;
+      const peak = { others: 0, me: 0 };
+      for (let t = 0; t < 500; t += 20, await sleep(20)) for (const key in peak) peak[key] = Math.max(peak[key], level(key));
+      return peak;
+    }, afterTranslatedWord);
+  await page.check('#card-others [data-field="listen"]');
+  let peak = await peakLevels(true);
+  assert.ok(peak.me === 0 && peak.others > 0, `the microphone is muted while the translation plays: ${JSON.stringify(peak)}`);
+  await page.uncheck('#card-others [data-field="listen"]');
+  peak = await peakLevels(false);
+  assert.ok(peak.me > 0, `the microphone hears again once playback stops: ${JSON.stringify(peak)}`);
+  step('played translation does not loop back into the other channel');
+
   // With a single channel running, switching its source restarts it instead of stopping the session.
   await page.click('#card-others [data-field="enabled"]');
   await page.locator('#card-others [data-role="status"][data-state="stopped"]').waitFor();
