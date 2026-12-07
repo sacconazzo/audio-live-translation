@@ -21,6 +21,14 @@ try {
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 
   await openApp(page);
+  const cdp = await context.newCDPSession(page);
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+  // Playwright contexts are incognito, which Chrome reports as its own (expected) error.
+  const blocking = installabilityErrors.filter((e) => e.errorId !== 'in-incognito');
+  assert.deepEqual(blocking, [], 'installable as an app');
+  assert.equal((await cdp.send('Page.getAppManifest')).errors.length, 0, 'manifest parses');
+  step('installable as an app');
+
   await page.locator('#banner[data-tone="info"]').waitFor();
   step('demo banner shown');
 

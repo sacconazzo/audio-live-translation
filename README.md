@@ -42,6 +42,8 @@ yarn start             # open http://localhost:5173 in Chrome
 
 Open it on `http://localhost` (or over HTTPS). Chrome only allows audio capture in a secure context, so a LAN IP address will not work.
 
+To run it in its own window, use Chrome's menu > Cast, save, and share > Install page as app.
+
 ## Capturing meeting audio
 
 | Meeting | What to do |

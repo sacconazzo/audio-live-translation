@@ -15,6 +15,7 @@ Web app (Chrome desktop, served by `yarn start` at http://localhost:5173) that l
 | `public/transcript.js` | `Transcript`: turns transcription chunks into segments. No DOM. |
 | `public/languages.js` | Target language codes and English names. |
 | `public/index.html`, `style.css` | Markup and styles. |
+| `public/manifest.webmanifest`, `icon-*.png` | PWA manifest (installable in Chrome; no service worker needed) and icons. |
 | `docs/gemini-live-protocol.md` | Verified protocol facts. |
 | `Dockerfile`, `.dockerignore` | Container image: `package.json`, `server.js`, `public/` only, no install step. |
 
@@ -43,6 +44,7 @@ Data flow: capture (`AudioSource`) -> `pcm-worklet` chunks -> `LiveSession.pushA
 - `yarn mock`: demo mode with fake Gemini (needs `yarn install` for `ws`); `MOCK_GOAWAY_MS=5000 yarn mock` triggers rotation
 - `yarn test`: `node --test test/*.test.js` (transcript, live-session over WebSocket against the mock, server; ~4 s)
 - `yarn test:e2e`: `playwright-core` against mock mode (`test/e2e.mjs`). Uses `CHROME_PATH` if set, else installed Google Chrome, else Playwright's bundled Chromium. `SCREENSHOT=out.png` saves a frame of the running app: look at it after UI changes. Browser helpers shared with the screenshot script live in `test/browser.mjs`.
+- `yarn icons`: regenerates the PNG icons in `public/` from `favicon.svg` (`scripts/icons.mjs`).
 - `yarn screenshot`: regenerates `docs/screenshot.png` for the README (`scripts/screenshot.mjs`, staged: real source labels, no demo banner). Rerun it when the UI changes visibly.
 
 ## Verifying a change
