@@ -19,7 +19,7 @@ Web app (Chrome desktop, served by `yarn start` at http://localhost:5173) that l
 | `docs/gemini-live-protocol.md` | Verified protocol facts. |
 | `Dockerfile`, `.dockerignore` | Container image: `package.json`, `server.js`, `public/` only, no install step. |
 
-Data flow: capture (`AudioSource`) -> `pcm-worklet` chunks -> `LiveSession.pushAudio` -> WebSocket -> Gemini -> `LiveSession` events (`transcript`, `audio`, `turn`, `closed`) -> `Transcript.add/end` -> `onChange` -> DOM (`renderSegment`, `renderPip`) and localStorage. `audio` events go to `PcmPlayer` if "listen" is on.
+Data flow: capture (`AudioSource`) -> `pcm-worklet` chunks -> `LiveSession.pushAudio` -> WebSocket -> Gemini -> `LiveSession` events (`transcript`, `audio`, `turn`, `closed`) -> `Transcript.add/end` -> `onChange` -> DOM (`renderSegment`, `renderPip`) and localStorage. `audio` events go to `PcmPlayer` if "listen" is on; while it plays, inputs that would translate that speech again get silence (`replaysPlayback`), or it would loop through the speakers or the system mix.
 
 ## Invariants and decisions
 

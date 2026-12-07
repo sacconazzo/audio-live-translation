@@ -7,11 +7,16 @@ const WORKLET_URL = new URL('./pcm-worklet.js', import.meta.url);
 const SURFACES = { browser: 'tab', window: 'window', monitor: 'entire screen' };
 
 export class AudioSource extends EventTarget {
-  /** @param {MediaStream} stream @param {string} description */
-  constructor(stream, description) {
+  /**
+   * @param {MediaStream} stream
+   * @param {string} description
+   * @param {boolean} hearsPage  whether audio this page plays can reach the capture
+   */
+  constructor(stream, description, hearsPage) {
     super();
     this.stream = stream;
     this.description = description;
+    this.hearsPage = hearsPage;
     this.context = null;
   }
 
@@ -23,7 +28,14 @@ export class AudioSource extends EventTarget {
     const stream = await navigator.mediaDevices.getDisplayMedia({
       // Chrome requires video to offer audio; keep it as cheap as possible.
       video: { frameRate: { max: 1 }, width: { max: 320 }, height: { max: 240 } },
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        suppressLocalAudioPlayback: false,
+        // Keeps this page's own playback out of system audio (Chrome on Windows and macOS).
+        restrictOwnAudio: true,
+      },
       systemAudio: 'include',
       selfBrowserSurface: 'exclude',
       surfaceSwitching: 'include',
@@ -36,7 +48,9 @@ export class AudioSource extends EventTarget {
       );
     }
     const surface = stream.getVideoTracks()[0]?.getSettings().displaySurface;
-    return new AudioSource(stream, SURFACES[surface] ?? 'shared source');
+    // A shared tab never includes this page; system audio does unless the browser filtered it out.
+    const hearsPage = surface !== 'browser' && !stream.getAudioTracks()[0].getSettings().restrictOwnAudio;
+    return new AudioSource(stream, SURFACES[surface] ?? 'shared source', hearsPage);
   }
 
   /**
@@ -55,7 +69,8 @@ export class AudioSource extends EventTarget {
       },
     });
     const label = stream.getAudioTracks()[0]?.label.replace(/^Default - /, '') || 'microphone';
-    return new AudioSource(stream, label);
+    // A microphone hears the speakers, a loopback device the system mix.
+    return new AudioSource(stream, label, true);
   }
 
   /** @param {(pcm: ArrayBuffer, rms: number, ms: number) => void} onChunk */
@@ -134,6 +149,11 @@ export class PcmPlayer {
     this.next = at + buffer.duration;
     this.sources.add(source);
     source.onended = () => this.sources.delete(source);
+  }
+
+  /** Whether speech is playing, or stopped less than `tail` seconds ago. */
+  isPlaying(tail = 0) {
+    return this.context?.state === 'running' && this.next + tail > this.context.currentTime;
   }
 
   flush() {

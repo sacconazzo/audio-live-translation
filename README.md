@@ -51,7 +51,9 @@ To run it in its own window, use Chrome's menu > Cast, save, and share > Install
 | Browser meetings (Meet, Teams web, Zoom web) | Share that tab and enable "Share tab audio". |
 | Desktop apps (Zoom, Teams) | Share the entire screen with system audio (Chrome on macOS 14.2+), or route the app's audio through a virtual device such as BlackHole and pick it under "Audio input (e.g. BlackHole)". |
 
-Use headphones, otherwise the You channel also picks up the meeting audio. Sharing the entire screen captures all system audio, including the translated audio the app plays if listening is on.
+Use headphones, otherwise the You channel also picks up the meeting audio.
+
+With "Play the translation" on, the translated speech must not be translated again, or it loops. While it plays, inputs that can hear it get silence: the microphone and input devices such as BlackHole, plus a shared screen unless Chrome keeps the page's own audio out of it (it does on Windows and macOS). A shared tab is never affected. Anything said over the translation in the meantime is not translated.
 
 ## Demo mode
 
